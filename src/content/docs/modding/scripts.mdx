@@ -1,0 +1,646 @@
+---
+title: "2. 脚本"
+---
+
+脚本是一个被各种组件引用的函数，由系统在特定时机调用。
+
+- **定义位置**：`kr/game_scripts.lua`、`all/scripts.lua`。
+
+## 2.1 插入脚本
+
+每次创建一个当前实体时，**插入脚本**会被调用一次。适合做初始化工作，例如排序攻击列表、根据等级设置属性等。
+
+插入脚本被 `main_script` 组件的 `insert` 引用。
+
+```lua
+function insert(this, store)
+    -- this：实体
+    -- store：all/game.lua 的 store
+    
+    -- 函数体...
+    
+    return true		-- 返回真表示允许插入实体，返回假则会中止插入
+end
+```
+
+**示例**：
+```lua
+function insert(this, store)
+	-- 让实体刚开始时被点燃
+	local mod = E:create_entity("mod_lava")   -- 创建一个燃烧效果实体
+	mod.modifier.target_id = this.id          -- 目标为自己
+	mod.modifier.source_id = this.id          -- 来源为自己
+	
+	queue_insert(store, mod)                  -- 加入实体插入队列
+end
+```
+
+## 2.2 升级脚本
+
+当英雄升级时，系统会调用 `hero` 组件的 `fn_level_up` 函数，通常用于**动态重新计算属性**。
+
+```lua
+function level_up(this, store)
+	-- this：当前实体
+    -- store：all/game.lua 的 store
+    
+    -- 函数体
+end
+```
+
+**示例**：升级后增加血量
+```lua
+function scripts.soldier_alleria_wildcat.level_up(this, store)
+    -- 根据等级公式计算血量
+    this.health.hp_max = skill.hp_base + skill.hp_inc * skill.level
+    -- 回满血量
+    this.health.hp = this.health.hp_max
+end
+```
+
+## 2.3 更新脚本
+
+**更新脚本**是实体逻辑的核心。它通过协程 + `while true` 运行，在每一帧调用。
+
+```lua
+function update(this, store)
+	-- this：当前实体
+    -- store：all/game.lua 的 store
+    
+	while true do
+		coroutine.yield()	-- 一定要挂起协程，否则会卡死程序
+	end
+end
+```
+
+## 2.4 计算时间
+
+计算**冷却时间**通常使用 `store.tick_ts` 自进入关卡后的总时间与 `ts` 时间戳（Timestamp）来计算。
+
+**总时间**减去一个**时间戳**即可计算出**自这个时间戳过去的时间**。
+
+**示例**：
+```lua
+a = this.timed_attacks.list[1]
+
+-- 攻击中的时间戳通常是上次释放这个攻击的时间，初始时间戳为 0
+if store.tick_ts - a.ts > a.cooldown then
+	a.ts = store.tick_ts	-- 刷新攻击的时间戳，确保下次正确计算冷却
+	...
+end
+```
+
+## 2.5 索敌
+几乎所有索敌本质都是在一定范围索敌，然后根据条件过滤目标。
+
+### 2.5.1 搜索范围内所有敌人
+```lua
+U.find_enemies_in_range(
+	实体列表: list,
+	原点: vec2, 
+	最小半径: num, 
+	最大半径: num, 
+	标签: int, 
+	禁止标签: int, 
+	过滤函数?: func
+) -> 范围内所有敌人: list
+```
+- `e` 参数通常为 `store.entities`
+- 为过滤函数传递：实体、原点
+- 过滤函数用于筛选目标，返回假的目标将会被过滤。
+
+### 2.5.2 搜索首个敌人
+```lua
+U.find_foremost_enemy(
+	实体列表: list, 
+	原点: vec2, 
+	最小半径: num, 
+	最大半径: num, 
+	预判时间: num, 
+	标签: int, 
+	禁止标签: int, 
+	过滤函数?: func, 
+	禁用最小半径的标签: int
+) -> 首个敌人: table, 范围内所有敌人: list{敌人: table...}, 预判位置: vec2
+```
+- 禁用最小半径的标签：拥有此标签的目标不受搜索最小半径限制。
+
+所有索敌见 [8. 工具函数 > 索敌](/docs/reference/utility-functions#索敌)
+
+### 2.5.3 搜索血量最高的敌人
+```lua
+-- all/utils
+--- 搜索血量最高的敌人
+function U.find_strongest_enemy(entities, origin, min_range, max_range, flags, bans, filter_func)
+	local enemies = U.find_enemies_in_range(entities, origin, min_range, max_range, flags, bans, filter_func)
+	
+	if not enemies or #enemies <= 0 then
+		return nil
+	end
+	
+	table.sort(enemies, function(e1, e2)
+		return e1.health.hp > e2.health.hp
+	end)
+	
+	return enemies[1]
+end
+```
+
+## 2.7 闪避
+
+`dodge` 组件可以让单位有概率闪避攻击。
+
+```lua
+AC(tt, "dodge")
+tt.dodge.chance = 0.3    -- 30% 闪避率
+tt.dodge.silent = true   -- true 表示不播放闪避动画
+```
+
+## 2.8 可见性
+
+每个单位都有可见标签（`vis.flags`），每个攻击也有不可见的标签（`vis_bans`）。通过标签是否匹配来决定是否可以被索敌。
+
+**以下条件下才能被索敌**：
+- 攻击的 `vis_bans` 不可见的标签不包含目标的 `vis.flags` 可见标签。
+- 目标的 `vis.bans` 不可见的标签不包含攻击的 `vis.flags` 可见标签。
+
+**常用标签常量**：
+
+| 常量 | 含义 |
+| :--- | :--- |
+| `F_BLOCK` | 近战攻击单位 |
+| `F_RANGED` | 远程攻击单位 |
+| `F_HERO` | 英雄单位 |
+| `F_BOSS` | Boss 单位 |
+| `F_FLYING` | 飞行单位（只有远程能打） |
+| `F_INSTAKILL` | 秒杀标签（通常用于即死技能） |
+
+所有标签见 [2. 常量 > 标签](/docs/reference/constants#标签)
+
+**示例 1**：让远程攻击无法攻击飞行单位
+```lua
+tt.ranged.attacks[1].vis_bans = F_FLYING
+```
+
+**示例 2**：让 Boss 免疫秒杀
+```lua
+-- 在 Boss 模板中
+tt.vis.bans = F_INSTAKILL
+```
+
+### 2.8.1 组合多个标签
+由于标签是二进制位，可以使用位运算的函数，可以使用 `bit.bor` 进行合并。
+
+```lua
+tt = RT("enemy_goblin", "enemy")
+tt.vis.flags = bit.bor(F_BOSS, F_ENEMY)		-- 该单位既是敌人又是 BOSS
+```
+
+## 2.6 定时攻击
+
+不属于近战攻击与远程攻击的攻击，称为定时攻击（**Timed Attacks**），例如：召唤实体、给予 buff 等。
+
+定时攻击需要通过编写脚本来实现的，不能仅仅通过一些属性来配置。
+
+**示例：**
+```lua
+tt.timed_attacks.list[1] = E:clone_c("spawn_attack")
+tt.timed_attacks.list[1].cooldown = 14
+tt.timed_attacks.list[1].entity = "soldier_ingvar_ancestor"   -- 生成的实体模板名
+```
+
+## 2.8 实体攻击增加条件
+### 3.8.1 近战攻击条件
+给近战攻击的 `fn_can` 指定条件函数即可。
+```lua
+tt.melee.attacks[1].fn_can = 条件函数: func
+```
+- 为条件函数传递： `store`、攻击、目标
+- 条件函数返回真表示可以攻击
+
+#### 示例
+以给鬼侍灭魂斩增加条件为例：
+
+```lua
+-- 模板
+tt.melee.attacks[2].trigger_min_hp = 150	-- 释放条件：目标血量大于等于 150
+tt.melee.attacks[2].fn_can = scripts.hero_oni.update
+
+-- game_scripts
+function scripts.hero_oni.update(this, store)
+	...
+end
+
+-- 写在更新函数下面
+function scripts.hero_oni.melee_fn_can_2(this, store, a, target)
+	return target.health.hp >= a.trigger_min_hp
+end
+```
+
+### 3.8.2 远程攻击条件
+给远程攻击的 `filter_fn` 指定条件函数即可。
+```lua
+tt.ranged.attacks[1].filter_fn = 条件函数: func
+```
+- 为条件函数传递：目标、原点
+- 条件函数返回真表示可以攻击
+
+#### 示例
+以小公主为例：
+```lua
+tt.ranged.attacks[1].trigger_min_hp = 150	
+tt.ranged.attacks[1].filter_fn = scripts.hero_alleria.ranged_filter_fn_1
+
+-- game_scripts
+function scripts.hero_alleria.ranged_filter_fn_1(v, origin)
+	return v.health.hp > trigger_min_hp
+end
+```
+
+### 3.8.3 释放概率根据条件而变化
+给攻击的 `fn_chance` 指定条件函数即可。
+```lua
+tt.melee.attacks[1].fn_chance = 条件函数: func
+```
+- 为条件函数传递：当前实体、`store`、攻击、目标
+
+#### 示例
+以使鬼侍灭魂斩 100% 秒杀处于流血效果的目标为例：
+```lua
+-- 鬼侍近战攻击 2 是灭魂斩的秒杀，3 则是灭魂斩不秒杀的真伤
+tt.melee.attacks[2].instakill_mod_type = MOD_TYPE_BLEED	-- 效果类型：流血类型
+tt.melee.attacks[2].fn_chance = scripts.hero_oni.fn_chance_death_strike
+
+-- game_scripts
+function scripts.hero_oni.fn_chance_death_strike(this, store, a, target)
+	return U.has_modifier_types(store, target, a.instakill_mod_type) or math.random() < attack.chance
+end
+```
+
+### 3.8.4 判断是否拥有状态效果
+#### 1. 判断拥有单个效果
+```lua
+U.has_modifiers(store: table, 实体: table, 效果模板名: str) -> 是否拥有: bool, 找到的效果实体: table
+```
+- 若不传递效果模板名称则返回所有效果
+
+#### 2. 判断拥有效果类型
+```lua
+U.has_modifier_types(store: table, 实体: table, 效果类型: int...) -> 是否拥有: bool, 所有找到的效果实体: table
+```
+
+## 3.9 增加新攻击与技能
+### 3.9.1 攻击概率造成效果
+```lua
+tt.melee.attacks[2] = table.deepclone(tt.melee.attacks[1])		-- 深拷贝的攻击
+tt.melee.attacks[2].chance = 概率: num
+tt.melee.attacks[2].mod = 效果模板名: str
+```
+
+#### 示例
+以火男普攻概率造成燃烧效果为例：
+
+```lua
+-- 模板
+tt.melee.attacks[2] = table.deepclone(tt.melee.attacks[1])		-- 深拷贝近战普攻
+tt.melee.attacks[2].chance = 0.5
+tt.melee.attacks[2].mod = "mod_lava"
+
+-- 升级函数，只有能升级（有升级函数）的单位才需要修改升级函数
+...
+this.melee.attacks[1].damage_min = ls.melee_damage_min[hl]
+this.melee.attacks[1].damage_max = ls.melee_damage_max[hl]
+-- 同时将伤害赋值到新攻击上
+this.melee.attacks[2].damage_min = ls.melee_damage_min[hl]
+this.melee.attacks[2].damage_max = ls.melee_damage_max[hl]
+...
+```
+
+### 3.9.2 防御塔攻击概率造成效果
+防御塔的攻击需要自己写逻辑。
+
+#### 示例
+以地震普攻概率造成眩晕效果为例：
+```lua
+-- 模板
+local tower_dwaarp = RT("tower_dwaarp", "tower")
+tower_dwaarp.attacks.list[4] = table.deepclone(tower_dwaarp.attacks.list[1])
+tower_dwaarp.attacks.list[4].mod = "mod_stun"
+tower_dwaarp.attacks.list[4].chance = 0.5
+
+-- 更新函数
+function scripts.tower_dwaarp.update(this, store, script)
+	...
+	local aa_m = this.attacks.list[4]
+	
+	while true do
+		if this.tower.blocked then
+			coroutine.yield()
+		else
+			...
+			if store.tick_ts - aa.ts > aa.cooldown then
+				...
+				-- 若进行攻击 1 则计算概率，然后将攻击 1 改成攻击 4
+				if math.random() <= aa_m.chance then
+					aa = aa_m
+				end
+			end
+			...
+			
+			if not drill_ready and not lava_ready and not std_ready then
+				coroutine.yield()
+			else
+				...
+				if std_ready and trigger_enemy then
+					-- 更新两个时间戳
+					aa.ts = store.tick_ts
+                    this.attacks.list[1].ts = store.tick_ts
+					...
+					-- 还原
+					aa = this.attacks.list[1]
+					std_ready = false
+					lava_ready = false
+					...
+				end
+				...
+			end
+			...
+		end
+		...
+	end
+	...
+end
+```
+
+### 3.9.3 增加远程攻击
+#### 1. 士兵
+以爵士为例：
+```lua
+-- 模板
+tt = RT("hero_gerald", "hero")
+AC(tt, "melee", "timed_attacks", "dodge", "ranged")
+...
+tt.ranged.attacks[1].bullet = "gerald_arrow"
+tt.ranged.attacks[1].bullet_start_offset = {
+	v(0, 12)
+}
+tt.ranged.attacks[1].cooldown = 1
+tt.ranged.attacks[1].max_range = 150
+tt.ranged.attacks[1].min_range = 25
+tt.ranged.attacks[1].shoot_time = fts(6)
+tt.ranged.attacks[1].animation = "idle"		-- 使用待机时的动画
+
+tt = RT("gerald_arrow", "arrow")
+tt.bullet.damage_min = 10
+tt.bullet.damage_max = 25
+tt.bullet.prediction_error = false
+
+-- 更新函数
+function scripts.hero_gerald.update(this, store)
+	...
+	brk, sta = SU.y_soldier_melee_block_and_attacks(store, this)	-- 调用近战攻击函数
+	-- brk 就是 break，sta 就是 status
+	
+	if brk or sta ~= A_NO_TARGET then	-- 删除 sta ~= A_NO_TARGET 条件即可让近战攻击与远程攻击同时进行
+		-- block empty
+	else
+		brk, sta = SU.y_soldier_ranged_attacks(store, this)	-- 调用远程攻击函数
+		
+		if brk then
+			-- block empty
+		elseif SU.soldier_go_back_step(store, this) then	-- 前往集结点
+			-- block empty
+		else
+			SU.soldier_idle(store, this)
+			SU.soldier_regen(store, this)
+		end
+	end
+	...
+end
+```
+
+#### 2. 敌人
+以利维坦为例：
+```lua
+tt = RT("eb_leviathan", "boss")
+AC(tt, "attacks", "ranged")
+...
+tt.ranged.attacks[1].bullet = "bolt_blazefang_eb_leviathan"
+tt.ranged.attacks[1].bullet_start_offset = {
+	v(25, 10),
+	v(12, 22),
+	v(6, 4)
+}
+tt.ranged.attacks[1].cooldown = 1
+tt.ranged.attacks[1].hold_advance = true
+tt.ranged.attacks[1].max_range = 150
+tt.ranged.attacks[1].min_range = 25
+tt.ranged.attacks[1].shoot_time = fts(24)
+tt.ranged.attacks[1].animation = "idle"		-- 使用待机时的动画
+tt.ranged.attacks[1].shared_cooldown = true
+...
+
+tt = E:register_t("bolt_blazefang_eb_leviathan", "bolt_blazefang")	-- 继承蜥蜴人未来战士子弹
+tt.bullet.damage_max = 1000
+tt.bullet.damage_min = 600
+
+-- 更新函数
+function scripts.eb_leviathan.update(this, store, script)
+	...
+	local a = this.ranged.attacks[1]
+	
+	::label_244_0::
+
+	while true do
+		...
+		if this.unit.is_stunned then
+			coroutine.yield()
+		else
+			local ranged = U.find_nearest_soldier(store.entities, this.pos, a.min_range, a.max_range, a.vis_flags, a.vis_bans)
+
+			-- 如果找到士兵目标
+			if ranged then
+				-- 如果可以远程攻击，并且没有被拦截一直进行远程攻击
+				while SU.can_range_soldier(store, this, ranged) and #this.enemy.blockers == 0 do
+					if not SU.y_enemy_range_attacks(store, this, ranged) then
+						goto label_244_0
+					end
+	
+					coroutine.yield()
+				end
+			end
+			...
+		end
+	end
+end
+```
+
+### 3.9.4 增加新技能
+#### 示例
+以给尼鲁增加一个技能：每 275 秒增加 1 生命（升级二技能翠绿迸发解锁）为例：
+
+```lua
+-- 模板
+tt.hero.skills.heal_live = CC("hero_skill")	-- 防御塔与其他单位技能组件是 power
+tt.hero.skills.heal_live.cooldown = {
+	275,	-- 一级冷却时间 275 秒
+	245,	-- 三级冷却时间 245 秒
+	210		-- 三级冷却时间 210 秒
+}
+...
+tt.timed_attacks.list[5] = CC("custom_attack")
+tt.timed_attacks.list[5].animation = "fairy_dust"	-- 动画套用四技能衰弱咒语
+tt.timed_attacks.list[5].sound = "HeroNyruFairyDustCast"	-- 音效，也是借用衰弱咒语
+tt.timed_attacks.list[5].cooldown = nil
+tt.timed_attacks.list[5].disabled = true
+tt.timed_attacks.list[5].heal_live = 1
+
+-- 升级函数
+function scripts.hero_muyrn.level_up(this, store, initial)
+	s = this.hero.skills.verdant_blast
+	sl = s.level
+	
+	...
+	if sl > 0 and initial then
+		...
+		local a = this.timed_attacks.list[5]
+		a.cooldown = this.hero.skills.heal_live.cooldown[sl]
+		a.disabled = nil
+		...
+	end
+	...
+end
+
+-- 更新函数
+function scripts.hero_muyrn.update(this, store)
+	...
+	if this.unit.is_stunned then
+		SU.soldier_idle(store, this)
+	else
+		...
+		a = this.timed_attacks.list[5]
+		skill = this.hero.skills.heal_live
+	
+		if not a.disabled and store.tick_ts - a.ts > a.cooldown then
+			a.ts = store.tick_ts
+			U.animation_start(this, a.animation, nil, store.tick_ts)
+			S:queue(a.sound)	-- 播放音效
+			
+			store.lives = store.lives + a.heal_live	-- 增加生命
+	
+			SU.y_hero_animation_wait(this)	-- 等待动画完成
+		...
+	end
+end
+```
+
+### 3.9.5 闪避反击
+为闪避组件的 `counter_attack` 指定攻击即可。
+
+#### 示例
+以爵士格挡为例：
+```lua
+-- 模板
+tt.dodge.counter_attack = CC("melee_attack")
+tt.dodge.counter_attack.damage_type = bor(DAMAGE_TRUE, DAMAGE_NO_DODGE)
+tt.dodge.counter_attack.reflected_damage_factor = 0.5
+tt.dodge.counter_attack.reflected_damage_factor_inc = 0.5	-- 技能升级提升系数
+tt.dodge.counter_attack.hit_time = fts(5)
+tt.dodge.counter_attack.animation = "counter"
+tt.dodge.counter_attack.sound = "HeroPaladinDeflect"
+
+-- 更新函数
+function scripts.hero_gerald.update(this, store)
+	...
+	local d = this.dodge
+	
+	while true do
+		...
+		if this.unit.is_stunned then
+			SU.soldier_idle(store, this)
+		else
+			...
+			skill = this.hero.skills.block_counter
+			
+			if skill.level > 0 and d and d.active then
+	
+				d.active = false		-- 闪避后 dodge.active 会被赋值为真
+				d.counter_attack_pending = true	-- counter_attack_pending 为真表示将下次的普攻改成闪避反击
+	
+				local la = d.last_attack
+				local ca = d.counter_attack
+	
+				if la then
+					local counter_damage = ca.reflected_damage_factor + ca.reflected_damage_factor_inc * skill.level
+				
+					ca.damage_max = la.damage_max * counter_damage
+					ca.damage_min = la.damage_min * counter_damage
+				end
+				...
+			end
+			...
+		end
+		...
+	end
+	...
+end
+```
+
+### 3.9.6 闪避条件
+给闪避的 `can_dodge` 指定条件函数即可。
+```lua
+tt.dodge.can_dodge = 条件函数: func
+```
+- 为条件函数传递 `store` 当前实体、远程攻击、攻击、来源
+- 条件函数返回真表示可以闪避
+
+#### 示例
+以爵士格挡为例：
+```lua
+-- 模板
+tt.dodge.can_dodge = scripts.hero_gerald.fn_can_dodge
+
+-- game_scripts
+function scripts.hero_gerald.fn_can_dodge(store, this, ranged_attack, attack, source)
+	if (attack and attack.type == "area" or source and source.vis and band(source.vis.flags, F_BOSS) ~= 0) and math.random() > this.dodge.low_chance_factor then
+		-- 如果攻击为范围伤害，或为 Boss 计算闪避概率（Boss 闪避概率为三分之一）
+		return false
+	end
+
+	return true
+end
+```
+
+### 3.9.7 攻击优先级
+攻击优先级存储于攻击的 `order` 中，通过 `U.attack_order` 自动排序。攻击概率造成效果也是通过其排序方法实现的。
+
+#### 排序方法
+1. **释放概率不同**，释放概率低者在前
+2. **释放概率相同**，冷却时间长者在前
+3. **所有条件相同**，攻击索引低者在前
+
+#### 手动指定优先级
+```lua
+-- 雷格森插入函数
+function scripts.hero_regson.insert(this, store)
+	...
+	this.melee.order = U.attack_order(this.melee.attacks)	-- 删除这个
+	...
+end
+
+-- 直接在模板指定攻击优先级
+tt.melee.order = {
+	2,		-- 优先释放近战攻击 2
+	1,		-- 之后释放近战攻击 1
+	...		-- 注：必须填写所有的攻击，没填写的攻击将永不释放
+}
+
+-- 远程攻击同理
+this.ranged.order = U.attack_order(this.ranged.attacks)	-- 删除这个
+
+tt.ranged.order = {
+	2,		-- 优先释放远程攻击 2
+	1,		-- 之后释放远程攻击 1
+	...
+}
+```

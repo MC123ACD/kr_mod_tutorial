@@ -1,0 +1,16 @@
+{
+  "pages": [
+    "index",
+    "---入门---",
+    "setup",
+    "vscode",
+    "type-annotations",
+    "style-guide",
+    "---教程---",
+    "syntax",
+    "modding",
+    "---参考---",
+    "reference",
+    "license"
+  ]
+}

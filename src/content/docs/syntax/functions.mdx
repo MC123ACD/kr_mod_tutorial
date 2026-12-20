@@ -1,0 +1,301 @@
+---
+title: "3. 函数"
+---
+
+函数可以把重复的代码封装起来，随时调用，让程序更简洁、更易维护。
+
+## 3.1 函数的语法
+
+```lua
+-- 定义函数
+local function 函数名(参数1, 参数2, ...)
+    -- 函数体...
+    
+    return 返回值   -- 可选
+end
+
+-- 调用函数
+函数名(参数1, 参数2, ...)
+```
+
+**示例**：简单的问候函数
+```lua
+-- 定义函数
+local function greet()
+    print("你好！欢迎来到Lua世界！")
+end
+
+-- 调用函数
+greet()   --> 你好！欢迎来到Lua世界！
+
+-- 可以多次调用
+greet()   --> 你好！欢迎来到Lua世界！
+```
+
+---
+
+## 3.2 参数
+
+**参数**允许将不同值传给函数，让同一个函数处理不同的数据。
+
+**示例**：带参数的问候函数
+```lua
+local function say_hello(name)
+    print("你好，", name, "！")
+end
+
+say_hello("小明")   --> 你好，小明！
+say_hello("小红")   --> 你好，小红！
+say_hello("小刚")   --> 你好，小刚！
+```
+
+### 3.2.1 变长参数
+
+当不知道函数会收到多少个参数，可以用 `...` 表示所有剩余参数。
+
+```lua
+-- 求任意多个数的和
+local function sum(...)
+    local numbers = {...}   -- 把参数收集到一个表里
+    local total = 0
+    
+    -- # 用于获取有几个数字
+    for i = 1, #numbers do
+        total = total + numbers[i]
+    end
+    
+    print(total)
+end
+
+sum(1, 2)          --> 3
+sum(1, 2, 3, 4, 5) --> 15
+sum()              --> 0
+```
+
+---
+
+## 3.3 返回值
+
+为函数提供返回值可以让外部使用这个结果。
+
+```lua
+local function add(a, b)
+    return a + b   -- 把结果传递出去
+end
+
+local sum = add(5, 3)
+print("总和是：", sum)   --> 总和是：8
+```
+
+### 3.3.1 卫语句
+
+在函数开头先检查所有异常情况，不符合条件就提前返回，避免层层嵌套以增加可读性。
+
+```lua
+-- 嵌套过深的代码
+local function entrance_level(level, unlocked)
+    if level >= 1 then
+        if unlocked then
+        	print("进入关卡：", level)
+        else
+            return "未解锁该关卡"
+        end
+    else
+        return "错误：关卡不存在！"
+    end
+end
+
+-- 用卫语句改写
+local function entrance_level(level, unlocked)
+    if level < 1 then
+        return "错误：关卡不存在！"
+    end
+    
+    if not unlocked then
+        return "未解锁该关卡"
+    end
+    
+    print("进入关卡：", level)
+end
+```
+
+---
+
+## 3.4 文档注释
+
+在函数定义前加上文档注释，并配合 `@param` 和 `@return`，可以在编辑器中显示函数签名。使函数更容易理解和维护。
+
+**语法**：
+```lua
+---函数描述
+---@param 参数名 数据类型 参数描述
+---@return 数据类型 返回值描述
+```
+
+**示例**：
+```lua
+---加法函数
+---@param a number 加数
+---@param a number 被加数
+---@return number 和
+local function add(a, b)
+    return a + b
+end
+
+print(add(1, 2))	-- 鼠标悬停在 add 上会显示参数和返回值说明
+```
+
+---
+
+## 3.5 匿名函数
+
+很多场景下，函数只用一次，专门给它起个名字反而多余，匿名函数可以让代码更紧凑、更直观。
+
+**语法**：
+```lua
+function(参数1, 参数2, ...)
+	-- 函数体...
+	
+	return 返回值   -- 可选
+end
+```
+
+**示例**：
+```lua
+---计算函数，调用并给 used_func 匿名函数传递固定参数 10, 8，然后返回值
+---@param used_func function 计算函数
+---@return number 计算结果
+local function calculate(used_func)
+	local x, y = 10, 8
+	
+	return used_func(x, y)
+end
+
+-- 可以提供不同算法来对固定参数进行运算
+add_result = calculate(function(a, b)		-- a, b 分别会传递 10, 8
+    return a + b
+end)
+print(add_result)  --> 18
+
+sub_result = calculate(function(a, b)
+    return a - b
+end)
+print(sub_result)  --> 2
+```
+
+---
+
+## 3.6 闭包
+
+函数创建时会记录创建时的所有外部变量，即使这个函数在别的地方执行，这些变量依然对它可见。
+
+**示例**：计数器
+```lua
+---创建计数器函数
+---@return function 计数器函数
+local function make_counter()
+    local count = 0   -- 这个变量会被闭包记住
+    
+    return function()
+        count = count + 1
+        
+        return count
+    end
+end
+
+local counter1 = make_counter()
+
+print(counter1())  --> 1，count = 1
+print(counter1())  --> 2，count = 2
+
+local counter2 = make_counter()
+print(counter2())  --> 1，count = 1（独立的计数器）
+```
+
+---
+
+## 3.7 递归
+
+递归就是函数调用自己。递归必须有一个**终止条件**，否则会无限循环导致栈溢出。
+
+**示例**：阶乘
+```lua
+---阶乘函数
+---@param n number 阶乘的底数
+local function factorial(n)
+    if n <= 1 then
+        return 1
+    end
+    
+    return n * factorial(n - 1)
+end
+
+print(factorial(5))   --> 120
+```
+
+<Callout type="warn" title="警告">
+
+递归如果层数太多（比如上千层），可能会导致性能问题或栈溢出，对于大数计算建议改用循环。
+
+</Callout>
+
+---
+
+## 3.8 协同程序
+
+协程是 Lua 中一种**可以暂停和恢复**的函数。普通函数一旦开始执行，就必须一直运行到 `return` 结束无法运行其他函数，协程可以在中途主动让出，把控制权交还给调用者，稍后再从让出的地方继续执行。
+
+<Callout type="info" title="信息">
+
+协程通常使用较少，可以简单了解一下。
+
+</Callout>
+
+### 3.8.1 协程状态
+1. **suspended**：挂起（创建后或让出后）。
+2. **running**：运行中。
+3. **normal**：正常（恢复其他协程时）。
+4. **dead**: 结束（函数执行完毕）。
+
+### 3.8.2 协程相关函数
+
+#### 1. coroutine.create - 创建协程
+
+```lua
+coroutine.create(函数: func) -> 协程: thread
+```
+
+#### 2. coroutine.resume - 重启协程
+
+```lua
+coroutine.resume(协程: thread, 传递的参数: any...) -> 是否成功: bool, 函数返回值: any|让出时传递的参数: any|错误信息: str
+```
+
+#### 3. coroutine.yield - 协程让出
+
+```lua
+coroutine.yield(参数: any...) -> 传递的参数: any
+```
+
+#### 4. coroutine.status - 获取协程状态
+
+```lua
+coroutine.status(协程: thread) -> "dead"|"normal"|"running"|"suspended"
+```
+
+#### 5. coroutine.wrap - 包装函数
+
+创建一个新协程。返回一个函数，每次调用该函数都会运行该协程。
+
+```lua
+coroutine.wrap(函数: func) -> 包装后的函数: func
+```
+
+#### 6. coroutine.running - 获取当前运行的协程
+
+```lua
+coroutine.running() -> 当前协程?: thread
+```
+- 如果在主线程调用将会返回 `nil`
+
+---

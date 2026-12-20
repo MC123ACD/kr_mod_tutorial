@@ -1,0 +1,443 @@
+---
+title: "2. 控制结构"
+---
+
+## 2.1 布尔值
+
+**布尔值**用来**表示是与否**：
+- `true`：真，表示成立。
+- `false`：假，表示不成立。
+
+只有 `false` 和 `nil` 被视为假，其他**所有**值都被视为真。
+
+---
+
+## 2.2 比较运算符
+
+比较运算符用来**判断两个值之间的关系**，结果为**布尔值**。
+
+| 运算符  | 描述   | 示例（假设 `x = 10`）     |
+| ---- | ---- | ------------------- |
+| `==` | 等于   | `x == 10` → `true`  |
+| `~=` | 不等于  | `x ~= 5` → `true`   |
+| `<`  | 小于   | `x < 20` → `true`   |
+| `>`  | 大于   | `x > 10` → `false`  |
+| `<=` | 小于等于 | `x <= 10` → `true`  |
+| `>=` | 大于等于 | `x >= 15` → `false` |
+
+**示例**：
+```lua
+local x, y = 10, 20
+print(x == y)   --> false   -- 10 等于 20？不成立
+print(x ~= y)   --> true    -- 10 不等于 20？成立
+```
+
+---
+
+## 2.3 条件语句
+
+条件语句让程序有了判断能力，**根据条件是否成立，来决定执行哪段代码**。
+
+### 2.3.1 if 语句
+
+当想在**条件成立时执行某段代码时**，可以使用 `if` 语句。
+
+**语法**：
+```lua
+if 条件 then
+    -- 条件为真时执行的代码...
+end
+```
+
+**示例**：
+```lua
+local health = 75
+
+-- 如果血量大于 0 则打印文本
+if health > 0 then
+    print("玩家还活着")
+end
+
+--> 玩家还活着
+```
+
+### 2.3.2 if-else 语句
+
+当想在**条件成立或不成立时执行不同的代码时**，可以使用 `if-else` 语句。
+
+**语法**：
+```lua
+if 条件 then
+    -- 条件为真时执行的代码...
+else
+    -- 条件为假时执行的代码...
+end
+```
+
+**示例**：
+```lua
+local health = 0
+
+if health > 0 then	-- 如果血量大于 0
+    print("玩家还活着，当前血量：", health)
+else				-- 否则（血量小于等于 0）	
+    print("玩家已死亡")
+end
+
+--> 玩家已死亡
+```
+
+### 2.3.3 if-elseif-else 语句
+
+当**有多个条件需要按顺序判断**，**其中一个条件为真时不再判断后续条件时**，可以使用 `elseif` 语句。
+
+**语法**：
+```lua
+if 条件1 then
+    -- 条件 1 为真时执行的代码...
+elseif 条件2 then
+    -- 条件 2 为真时执行的代码...
+elseif 条件3 then
+    -- 条件 3 为真时执行的代码...
+else	-- 可选
+    -- 所有条件都为假时执行的代码...
+end
+```
+
+**示例**：游戏难度选择
+```lua
+-- 难度：困难
+local difficulty = "hard"
+-- 敌人血量初始化
+local enemy_health
+
+
+if difficulty == "easy" then		-- 如果为简单难度
+    enemy_health = 50
+elseif difficulty == "normal" then	-- 或者为普通难度
+    enemy_health = 100
+elseif difficulty == "hard" then	-- 或者为困难难度
+    enemy_health = 150
+else								-- 避免填写错误的难度导致问题
+    print("无效难度，默认使用普通难度")
+    enemy_health = 100
+end
+
+print(enemy_health)		--> 150
+```
+
+---
+
+## 2.4 逻辑运算符
+
+逻辑运算符用来**组合多个条件**，让判断更灵活。Lua 支持三个逻辑运算符：`and`、`or` 和 `not`。
+
+### 2.4.1 和
+
+用来判断前后两个值是否**都为真**，如果第一个值为假，返回第一个值，否则返回第二个值。
+
+**示例 1** ：
+```lua
+local level = 25
+local gold = 50
+
+if level > 25 and gold >= 10 then
+    print("可以学习技能")		-- 等级达标并且有足够金币
+else
+	print("等级不足或没有足够金币，不能学习技能")		-- 等级不达标或没有足够金币
+end
+
+--> 可以学习技能
+```
+
+**示例 2** ：
+```lua
+print(true and "hello")  --> "hello"
+print(nil and 100)       --> nil
+```
+
+### 2.4.2 或
+
+用来判断前后两个值**其中一个是否为真**，如果第一个值为真，返回第一个值，否则返回第二个值。
+
+**示例 1**：
+```lua
+local is_weekend = false
+local is_holiday = true
+
+if is_weekend or is_holiday then
+    print("今天是休息日")   -- 是周末或节假日
+else
+	print("今天是工作日")   -- 不是周末并且不是节假日
+end
+
+--> 今天是休息日
+```
+
+**示例 2**：用 `or` 给变量设置默认值
+```lua
+local health = 100
+local damage
+
+-- 没有受到伤害，就默认造成 1 点伤害，避免与 nil 运算报错
+damage = damage or 1
+
+health = health - damage
+print("剩余血量：", health)  --> 99
+```
+
+### 2.4.3 取反
+
+用来对获取一个值**取反后的布尔值**，对真值取反得 `false`，对假值取反得 `true`。
+
+**示例 1**：判断不满足某个条件。
+```lua
+local is_death = false
+
+if not is_death then
+    print("玩家没有死亡")		-- is_death 为假时条件成立
+else
+	print("已玩家死亡")		-- is_death 为真时条件成立
+end
+```
+
+**示例 2**：
+```lua
+print(not true)    --> false
+print(not false)   --> true
+print(not nil)     --> true     -- nil 是假，取反得真
+print(not 0)       --> false    -- 0 是真，取反得假
+```
+
+### 2.4.4 优先级
+
+| 优先级 | 运算符   | 描述  |
+| --- | ----- | --- |
+| 1   | `not` | 取反  |
+| 2   | `and` | 和   |
+| 3   | `or`  | 或   |
+
+### 2.4.5 三元运算
+
+根据 `and` 与 `or` 的性质，可以将一些 if 语句简化为一行表达式。
+
+```lua
+local is_enemy = true
+
+local message = is_enemy and "攻击敌人" or "无法攻击友方"
+print(message)   --> 攻击敌人
+
+-- 等价于
+local is_enemy = true
+
+local message
+if is_enemy then
+	message = "攻击敌人"
+else
+	message = "无法攻击友方"
+end
+print(message)   --> 攻击敌人
+```
+
+---
+
+## 2.5 变量的作用域
+
+### 2.5.1 代码块
+
+1. **手动创建的代码块**：`do ... end`。
+2. **条件代码块**： `if 条件 then ... end`。
+3. **循环体**： `while ... do ... end`、`for ... do ... end`。
+4. **函数体**： `function ... end`。
+5. **主块**：整个文件本身也是一个代码块。
+
+### 2.5.2 局部变量
+
+使用 `local` 声明的变量就是**局部变量**，作用域为当前代码块或上层代码块。
+
+```lua
+local outer = "外部的代码块"
+
+do
+    local inner = "内部的代码块"
+    print(outer)  --> 外部的代码块
+end
+
+print(inner)  --> nil，外部的代码无法访问到内部的局部变量
+```
+
+### 2.5.3 全局变量
+
+不使用 `local` 直接赋值的变量就是**全局变量**，作用域为整个程序。
+
+```lua
+do
+	global_counter = 0   -- 创建全局变量
+    global_counter = global_counter + 1   -- 任何地方都能访问
+end
+
+global_counter = global_counter + 1
+
+print(global_counter)  --> 2
+```
+
+<Callout type="warn" title="警告">
+
+全局变量容易导致出现命名冲突，应避免使用全局变量。
+
+</Callout>
+
+---
+
+## 2.6 循环语句
+
+循环让程序可以多次执行某段代码。
+
+### 2.6.1 for 循环（数值型）
+
+for 循环用于多次执行同一段代码**固定次数**。
+
+**语法**：
+```lua
+for 循环变量 = 起始值, 结束值, 步长 do
+    -- 循环体，每次循环执行的代码...
+end
+```
+- 步长默认为 1（可省略）
+
+**执行逻辑**：
+1. 执行循环体。
+2. 将**循环变量加上步长**。
+3. 如果循环变量不等于结束值则进入下一次循环，否则退出循环。
+
+**示例**：
+```lua
+-- 正向计数，步长默认为 1
+for i = 1, 5 do
+    print(i)   --> 1 2 3 4 5
+end
+
+-- 反向计数，步长 -1
+for i = 5, 1, -1 do
+    print(i)   --> 5 4 3 2 1
+end
+```
+
+### 2.6.2 while 循环
+
+while 循环用于多次执行同一段代码**不固定次数**，直到满足条件。
+
+**语法**：
+```lua
+while 条件 do
+    -- 循环体...
+end
+```
+
+**执行逻辑**：
+1. **先检查条件**.
+2. 如果条件为真，执行循环体并进入下一次循环，否则中断循环。
+
+**示例**：猜数字
+```lua
+local number = math.random(1, 100)   -- 随机生成 1-100 的数字
+local guess = 0
+
+while guess ~= number do
+    guess = guess + 1   -- 这里假设每次都猜的比上一次大 1
+    
+    if guess < number then
+        print("猜小了")
+    elseif guess > number then
+        print("猜大了")
+    else
+        print("恭喜！猜对了！")
+    end
+end
+```
+
+### 2.6.3 repeat-until 循环
+
+**语法**：
+```lua
+repeat
+    -- 循环体（至少执行一次）...
+until 条件   -- 条件为真时中断循环
+```
+
+**执行逻辑**：
+1. **先执行循环体**
+2. 检查条件，如果条件为假，则进入下一次循环，否则中断循环。
+
+**示例**：输入密码
+```lua
+local password
+
+repeat
+    print("请输入密码（至少6位）：")
+    
+    -- 模拟用户输入
+    password = "123456"
+    
+    if #password < 6 then
+        print("密码太短，请重新输入")
+    end
+until #password >= 6   -- 直到密码长度满足要求才中断
+
+print("密码设置成功！")
+--[[ 输出：
+请输入密码（至少6位）：
+密码太短，请重新输入
+请输入密码（至少6位）：
+（第二次输入正确后）密码设置成功！
+]]
+```
+
+### 2.6.4 中断循环
+
+`break` 用于立即中断当前循环。
+
+```lua
+for i = 1, 10 do
+	print(i)
+	
+    if i == 3 then
+        print("到达 3，中断循环")
+        break
+    end
+end
+--[[ 输出
+1
+2
+3
+到达 3，中断循环
+--]]
+```
+
+<Callout type="info" title="信息">
+
+- `break` 只能在循环内使用，不能单独用在 `if` 里（除非 `if` 在循环内）。
+- 多层循环中，`break` 只退出**最内层**的循环。
+
+</Callout>
+
+### 2.6.5 跳过本轮循环
+
+Lua 5.1 **没有** `continue` 语句（跳过本轮循环，进入下一轮），但可以用 `if` 实现相同效果。
+
+```lua
+for i = 1, 10 do
+	-- 跳过偶数
+    if i % 2 ~= 0 then
+    	print("奇数：" .. i)
+    end
+end
+--[[ 输出
+奇数：1
+奇数：3
+奇数：5
+...
+--]]
+```
+
+---

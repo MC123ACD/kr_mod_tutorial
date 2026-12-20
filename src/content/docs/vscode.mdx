@@ -1,0 +1,82 @@
+---
+title: "VS Code 使用"
+description: "VS Code 常用快捷键、插件和搜索替换技巧。"
+---
+
+## 1. 注释快捷键
+
+在 VSCode 中，选中代码后按 `Ctrl + /` 可以快速注释或取消注释。
+
+```lua
+-- print("被注释的代码")   -- 按 Ctrl + / 即可添加或删除注释
+```
+
+## 2. 折叠代码
+将鼠标悬停在行号左侧的三角上，可折叠代码块。
+
+## 3. 自定义折叠区域
+使用 `--#region` 和 `--#endregion` 标记可以折叠任意代码段。
+
+```lua
+--#region 变量
+local a = 1
+local b = 2
+local c = 2
+--#endregion
+```
+
+## 4. 大纲
+
+大纲可以快速查看代码结构，表结构等。
+
+## 5. 多光标编辑
+- `Alt + 鼠标左键`：添加多个光标。
+- `Shift + Alt + 鼠标左键拖拽`：批量创建光标。
+
+## 6. 插件推荐
+
+### 折叠标记大纲
+
+由于大纲无法识别折叠标记，可使用 Region Viewer 插件可以为折叠标记构建大纲。
+
+使用前需要修改设置显示 Lua 折叠标记的大纲。
+
+<TutorialImage src="/media/pasted-image-20251228135554.png" alt="" width={800} height={406} className="not-prose" />
+
+向 `setting.json` 增加以下代码：
+```json
+"region-viewer.markers-overrides": {
+	"lua": {
+		"start": "^\\s*--#\\s*region\\b(?<name>.*)",
+		"end": "^\\s*--#\\s*endregion\\b"
+	}
+}
+```
+
+### 鼠标悬停翻译单词
+使用 Code Translate 插件可以翻译鼠标光标悬停的单词
+
+## 7. VScode 搜索与替换
+
+### 7.1 搜索
+
+VScode 中搜索可以使用 `ctrl + F` 快捷键或在搜索选项中搜索。
+
+**搜索的三种模式**：
+1. **区分大小写**
+2. **全字匹配**：完全匹配字符，多一个字少一个字都不行，搜索 lua 只能匹配到 lua，alua，luaa 都无法匹配
+3. **正则表达式**：`h+` 匹配 `hhh...`
+
+### 7.2 替换
+
+点击搜索框左侧的箭头即可打开替换模式，搜索的内容将会被替换，可以全部替换也可以在搜索结果上替换单个。
+
+#### 捕获分组
+VScode 同样支持捕获分组，只需要开启正则模式然后使用捕获分组语法，在替换时使用 `$ + 分组索引` 即可。
+
+**示例**：
+```
+搜索：(Hello) World!
+替换：$1 Lua!
+结果：Hello World! → Hello Lua!
+```

@@ -1,0 +1,270 @@
+---
+title: "6. 模块"
+---
+
+## 6.1 模块
+
+模块就是一个 Lua 文件，它被另一个 Lua 文件加载后，返回一个表（或其他值）。
+
+**模块的主要作用**：
+1. **分类整理**：把相关的函数和变量放在同一个模块里，避免所有代码都在一个文件内。
+2. **代码复用**：写好的模块可以在多个项目中重复使用，不用复制粘贴。
+3. **避免命名冲突**：每个模块有自己独立的命名空间，不同模块里的同名函数不会冲突。
+
+---
+
+## 6.2 创建模块
+
+```lua
+-- math_utils.lua
+-- 1. 创建模块表
+local math_utils = {}
+
+-- 常量
+math_utils.PI = 3.1415926535898
+
+-- 加法函数
+function math_utils.add(a, b)
+    return a + b
+end
+
+-- 减法函数
+function math_utils.sub(a, b)
+    return a - b
+end
+
+-- 乘法函数
+function math_utils.mul(a, b)
+    return a * b
+end
+
+-- 除法函数
+function math_utils.div(a, b)
+    if b == 0 then
+        print("div: 除数不能为 0")
+        return nil
+    end
+
+    return a / b
+end
+
+-- 内部辅助函数（不暴露给外部，外面无法直接调用）
+local function is_number(value)
+    return type(value) == "number"
+end
+
+-- 平均数函数
+function math_utils.average(...)
+    local numbers = { ... }
+    local sum, count = 0, 0
+
+    for i = 1, #numbers do
+    	value = numbers[i]
+        if is_number(value) then
+            sum = sum + value
+            count = count + 1
+        end
+    end
+
+    if count == 0 then
+        print("average: 没有有效数字")
+        return nil
+    end
+
+    return sum / count
+end
+
+-- 最后必须返回这个表
+return math_utils
+```
+- 模块通常返回一个表，表里放着对外提供的函数和变量。
+- 不放在返回表里的变量（比如 `is_number`）就是“私有”的，外部无法访问。
+- `return` 之后的代码不会执行，所以一定要放在最后一行。
+
+### 6.2.2 使用模块
+
+使用 `require` 加载模块：
+
+```lua
+-- test.lua
+-- require 会找到并执行 math_utils.lua，然后返回模块表
+local math_utils = require("math_utils")
+
+print(math_utils.add(5, 3))			--> 8
+print(math_utils.sub(10, 4))		--> 6
+print(math_utils.mul(6, 7))			--> 42
+print(math_utils.div(10, 2))		--> 5
+
+print("π ≈ " .. math_utils.PI)		--> π ≈ 3.1415926535898
+
+-- 尝试访问内部函数（失败，因为它是私有的）
+-- math_utils.is_number(123)  -- 报错：nil
+```
+
+### 6.2.3 模块加载机制
+
+`require("模块名")` 做了这几件事：
+1. 检查 `package.loaded` 表中是否已经加载过该模块。
+	1. 已经加载过，直接返回缓存的结果（不会重复执行模块文件）。
+	2. 没有加载过，就在 `package.path` 指定的路径中查找文件。
+		1. 加载并执行该文件，把 `return` 返回的值存入缓存，并返回这个值。
+
+```lua
+local m1 = require("math_utils")
+local m2 = require("math_utils")
+print(m1 == m2)   --> true（同一个表）
+
+-- 如果想强制重新加载，可以手动清除缓存再加载
+package.loaded.math_utils = nil
+local m3 = require("math_utils")
+print(m1 == m3)   --> false（重新执行，生成了新表）
+```
+
+---
+
+## 6.3 模块环境
+
+Lua 中所有全局变量都存在一个叫 `_G` 的全局表里。每个模块默认也能访问 `_G`（比如 `print`、`math` 都是 `_G` 里的）。
+
+如果你想创建一个干净的模块，不让它访问外部全局变量（除了你明确给的），可以修改模块的环境（`setfenv`）。
+
+```lua
+setfenv(函数: func, 环境: table)
+`````
+- **作用**：将函数的环境设置为指定的表。
+
+<Callout type="idea" title="提示">
+
+开发中很少需要修改环境，简单了解即可。
+
+</Callout>
+
+**示例**：
+```lua
+-- 创建一个只有 print 可用的环境
+local sandbox = {print = print}
+
+-- 编译模块代码（字符串形式）
+local chunk = loadstring([[
+    local M = {}
+    
+    function M.say()
+        print("Hello from sandbox")
+        -- 其他 Lua 自带函数不可用
+        -- string.format("Hello from %s", "sandbox") 会报错
+    end
+    
+    return M
+]])
+
+setfenv(chunk, sandbox)   -- 设置环境
+local M = chunk()         -- 执行
+
+M.say()                   --> Hello from sandbox
+```
+
+---
+
+## 6.4 Lua 标准库模块
+
+Lua 自带了一些非常有用的模块，不需要额外安装，直接可以使用。
+
+### 6.4.1 math 数学库
+
+```lua
+print(math.abs(-10))       --> 10
+print(math.sqrt(16))       --> 4
+print(math.random(1, 100)) --> 随机数
+print(math.pi)             --> 3.1415926535898
+```
+
+### 6.4.2 string 字符串库
+
+```lua
+print(string.upper("hello"))   		 --> HELLO
+print(string.reverse("world")) 		 --> dlrow
+print(string.format("%.2f", 3.1415)) --> 3.14
+```
+
+### 6.4.3 table 表库
+```lua
+local t = {1, 2, 3}
+table.insert(t, 4)     -- 插入
+table.remove(t, 2)     -- 删除
+table.sort(t)          -- 排序
+```
+
+### 6.4.4 os 操作系统库
+
+```lua
+print(os.date("%Y-%m-%d %H:%M:%S"))  --> 当前时间
+print(os.time())                     --> 时间戳
+os.execute("echo Hello")             -- 执行系统命令（谨慎使用）
+```
+
+### 6.4.5 io 文件操作库
+
+```lua
+-- 读
+local f = io.open("test.txt", "r")
+local content = f:read("*all")
+f:close()
+print(content)
+
+-- 写
+local f = io.open("test.txt", "w")
+f:write("Hello\n")
+f:close()
+```
+
+### 6.4.6 debug 调试库
+
+`debug` 库主要用于调试，在生产代码中应谨慎使用
+
+```lua
+local function test_function(x, y)
+    return x + y
+end
+
+-- debug.getinfo 获取函数信息
+local info = debug.getinfo(test_function)
+print("函数信息:")
+print("  定义位置: " .. info.source)
+print("  参数数量: " .. info.nparams)
+
+--[[ 输出
+函数信息:
+  定义位置: test.lua
+  参数数量: 2
+]]
+```
+
+---
+
+## 6.5 使用 LuaRocks 安装库
+LuaRocks 是 Lua 的包管理器（类似于 Python 的 pip）。你可以用它来安装别人写好的模块。
+
+> LuaRocks 官网：
+> [LuaRocks - The Lua package manager](https://luarocks.org/)
+
+#### 6.5.1 在终端安装库
+```lua
+luarocks install 库名
+```
+
+<TutorialImage src="/media/pasted-image-20251210202636.png" alt="" width={675} height={201} className="not-prose" />
+
+以上命令会将 Lua 库安装到 `C:/Users/用户名/AppData/Local/VirtualStore/Program Files (x86)/Lua/5.1/lua`
+由于服务器位于国外，下载较慢耐心等待即可
+
+#### 6.5.2 使用
+```lua
+-- 以 dkjson 库为例
+-- 需要确保安装此库： luarocks install dkjson
+local dkjson = require("dkjson")
+
+-- 将 lua 表编译为 json
+print(dkjson.encode({foo = "bar", baz = 123}))		--> {"baz":123,"foo":"bar"}
+```
+
+---

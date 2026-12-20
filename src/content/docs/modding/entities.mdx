@@ -1,0 +1,394 @@
+---
+title: "1. 实体"
+---
+
+## 1.1 游戏架构
+
+游戏使用 **实体-组件-系统（Entity-Component-System，简称 ECS）** 架构。ECS **将数据与逻辑分离**，通过**组合**而非继承来构建游戏对象。
+
+1. **实体**：通过模板创建的一个具有**唯一的 ID 的表**，存储各种组件。
+	- **模板定义位置**：`kr/game_templates.lua`、`all/templates.lua`。
+2. **组件**：只用来**存储数据**的表，不包含任何逻辑。每个组件负责存储一个**单一的能力**的数据（如攻击、移动等）。
+	- **定义位置**：`all/components.lua`。
+3. **系统**：只处理**行为逻辑**，不存储数据。每个系统**只关心拥有特定组件的实体**，并更新这些组件里的数据。
+	- **定义位置**：`all/systems.lua`。
+
+---
+
+## 1.2 实体模块
+
+实体模块位于 `all/entity_db.lua`（缩写 `E`）中，用于创建模板与实体等。
+- **模板存储位置**：`E.entities`。
+- **组件存储位置**：`E.components`。
+
+### 1.2.1 模板操作
+
+#### 1. 创建模板
+
+```lua
+E:register_t(模板名: str, 继承的模板名?: str) -> 模板的引用: table
+```
+
+**示例**：
+```lua
+a = E:register_t("a")	-- 创建一个名为 “a” 的模板
+a.a = 1
+a.b = 2
+
+template = E:register_t("template", "a")	-- 创建一个名为 “template” 的模板，同时继承 “a” 模板
+template.x = 10
+-- template = { x = 10, a = 1, b = 2 }
+-- “template” 模板具有 “a” 模板所有键，修改对应键不影响模板 “a”
+```
+
+#### 2. 索引模板
+
+```lua
+E:get_template(模板名: str) -> 模板的引用: table
+```
+
+**示例**：
+```lua
+template = E:register_t("template")
+template.a = 1
+
+t = E:get_template("template")	-- 索引模板
+t.a = 10
+-- 此时模板 “template” 的 a 键等于 10
+```
+
+#### 3. 重设模板
+
+```lua
+E:set_template(模板名: str, 新模板: table)
+```
+
+**示例**：
+```lua
+template = E:register_t("template")
+template.a = 1
+
+new_template = { b = 10 }
+
+E:set_template("template", new_template)	-- 将 “template” 模板设为 “new_template” 表
+-- 此时 template = { b = 10 }
+```
+
+#### 4. 筛选具有指定键的模板
+
+```lua
+E:filter_templates(键: str...) -> 筛选出的模板: list[table]
+```
+
+**示例**：
+```lua
+enemy_templates = E:filter_templates("enemy")	-- 获取所有敌人的模板
+
+for _, e in pairs(enemy_templates) do
+	e.enemy.gold = e.enemy.gold + 100	-- 所有敌人赏金加 100
+end
+```
+
+#### 5. 筛选具有指定键的表
+
+```lua
+E:filter(表: table, 键: str...) -> 筛选出的表: list[table]
+```
+
+**示例**：
+```lua
+t = {
+	a = { k = true },
+	b = { k = true },
+	c = { n = 2 }
+}
+
+ft = E:filter(t, "k")	-- 得到 t 里面的所有具有 k 键的表
+-- 此时 ft = { a = { k = true }, b = { k = true } }，不包含 c 子表
+```
+
+### 1.2.2 组件操作
+
+#### 1. 创建组件
+
+```lua
+E:register_c(组件名: str) -> 组件的引用: table
+```
+
+**示例**：
+```lua
+a = E:register_c("a")	-- 创建一个名为 “a” 的组件
+```
+
+#### 2. 添加组件
+
+```lua
+E:add_comps(模板: table, 组件名: str...)
+```
+
+**示例**：
+```lua
+component = E:register_c("component")	-- 创建组件 “component”
+component.a = 1
+component.b = 2
+
+template = E:register_t("template")
+E:add_comps(template, "component")		-- 增加组件 “component”
+-- 此时 template = { component = { a = 1, b = 2 } }
+```
+
+#### 3. 拷贝组件
+
+```lua
+E:clone_c(组件名: str) -> 深拷贝的组件: table
+```
+
+**示例**：
+```lua
+component = E:register_c("component")	-- 创建组件 “component”
+component.a = 1
+component.b = 2
+
+template = E:register_t("template")
+template.cc = E:clone_c("component")	-- 拷贝组件
+-- 此时 template = { cc = { a = 1, b = 2 } }
+```
+
+#### 4. 索引组件
+
+```lua
+E:get_component(组件名: str) -> 组件的引用: table
+```
+
+**示例**：
+```lua
+component = E:register_c("component")	-- 创建组件 “component”
+component.a = 1
+
+c = E:get_component("component")	-- 索引组件
+c.a = 10
+-- 此时 component = { a = 10 }
+```
+
+---
+
+## 1.3 修改模板
+
+1. 找到要修改的实体的模板：使用搜索功能在 `kr/game_templates.lua` 找到要修改的模板，所有模板名见 [1. 模板](/docs/reference/templates)。
+
+2. 根据组件名称修改相应值。
+```lua
+-- kr/game_templates.lua
+-- 以哥布林为例
+tt = RT("enemy_goblin", "enemy")	-- RT 为 E:register_t 函数
+AC(tt, "melee")						-- AC 为 E:add_comps 函数
+tt.health.hp_max = 20				-- 最大血量
+tt.enemy.gold = 3					-- 赏金
+tt.motion.max_speed = 1.2 * FPS		-- 移动速度，FPS 是一个常量等于 30
+```
+
+3. 修改完毕后**点击运行和调试**，运行游戏，如图血量变为 666 成功。
+
+<TutorialImage src="/media/pasted-image-20250626192149.png" alt="" width={377} height={245} className="not-prose" />
+
+（图中难度为老兵难度血量倍率为 1.2）
+
+<TutorialImage src="/media/pasted-image-20260825095549.png" alt="" width={579} height={66} className="not-prose" />
+
+### 1.3.1 默认值
+
+每个组件都提供了默认值，因此如果在模板中不给组件中的相应属性赋值将会使用默认值。
+
+```lua
+-- kr/game_templates.lua
+tt = RT("enemy_goblin", "enemy")
+-- 没有找到物理护甲与魔法护甲
+
+-- all/components.lua
+-- 搜索并在 all/components.lua 找到 health 组件是如何定义的
+local health = E:register_c("health")
+health.armor = 0			-- 物理护甲默认为 0
+health.magic_armor = 0		-- 魔法护甲默认为 0
+
+-- kr/game_templates.lua
+tt = RT("enemy_goblin", "enemy")
+tt.health.armor = 0.5		-- 覆盖默认值为 50 护甲，注：护甲单位为百分比
+tt.health.magic_armor = 0.5
+```
+
+### 1.3.2 平衡表
+
+五代模板的数据可能引用 `kr/data/balance/balance.lua` 中的数据，这是五代特有的数据与模板分离机制。 把所有的属性汇总在了一起，便于统一调整。
+
+在 `balance` 搜索要修改的模板名，同样修改即可。
+```lua
+-- balance.lua
+hog_invader = {		-- 猪头兵
+	speed = 36,		-- 移动速度
+	hp = 48,		-- 最大血量
+	gold = 5,		-- 赏金
+	...
+}
+```
+
+---
+
+## 1.4 近战攻击
+
+当目标被拦截后进行的攻击称为**近战攻击（Melee）**，近战攻击通过 `melee` 组件配置。
+
+```lua
+tt.melee.range = 45		-- 拦截范围
+tt.melee.attacks[1] = E:clone_c("melee_attack")	-- 增加一个近战攻击
+tt.melee.attacks[1].cooldown = 1.0           	-- 冷却时间（秒）
+tt.melee.attacks[1].damage_min = 1				-- 最小伤害
+tt.melee.attacks[1].damage_max = 3				-- 最大伤害
+tt.melee.attacks[1].hit_time = fts(8)        	-- 造成伤害的延迟（秒），用于同步造成伤害与动画表现
+tt.melee.attacks[1].animation = "attack1"    	-- 播放的动画名称
+```
+
+可以增加多个近战攻击，**释放优先级**为：释放概率最低优先，释放概率相同时冷却时间最长优先，冷却时间相同时根据攻击序号决定。
+
+### 1.4.1 范围近战攻击
+
+`area_attack` 子组件可以使近战攻击造成范围伤害。
+
+**示例**：
+```lua
+tt.melee.attacks[1] = E:clone_c("area_attack")
+tt.melee.attacks[1].damage_radius = 80    -- 伤害半径
+tt.melee.attacks[1].count = 5             -- 最多对 5 个目标造成伤害
+tt.melee.attacks[1].min_count = 2         -- 范围内大于 2 个目标时才能释放此攻击
+```
+
+### 1.4.2 多次攻击
+
+攻击的 `loops` 属性可以实现一次攻击多次。
+攻击的 `hit_times` 属性可以实现每次攻击造成多次伤害。
+
+**示例**：
+```lua
+tt.melee.attacks[1].loops = 2             -- 连续攻击 2 次
+tt.melee.attacks[1].animations = {
+	"start",		-- 前摇动画
+	"loop",			-- 每次攻击播放的动画
+	"end"			-- 攻击完毕后播放的动画，可选
+}
+tt.melee.attacks[1].hit_times = { fts(10), fts(15) } -- 每次攻击造成 2 次伤害，间隔分别为 10 帧和 15 帧
+```
+
+---
+
+## 1.5 远程攻击
+
+通过发射**子弹（Bullet）** 作为中介来攻击目标的攻击称为**远程攻击（Ranged）**，远程攻击通过 `ranged` 组件配置。
+
+远程攻击同样可以增加多个远程攻击，释放顺序同上。
+
+远程攻击通过发射子弹来造成伤害。因此**一些属性是写在子弹的模板上，而不是攻击上**。
+
+```lua
+tt.ranged.attacks[1] = E:clone_c("bullet_attack")
+tt.ranged.attacks[1].bullet = "arrow"	-- 发射的子弹模板名
+tt.ranged.attacks[1].min_range = 45					-- 索敌最小范围
+tt.ranged.attacks[1].max_range = 150				-- 索敌最大范围
+tt.ranged.attacks[1].shoot_time = fts(6)			-- 发射子弹的延迟（秒），用于同步子弹发射与动画的表现
+tt.ranged.attacks[1].cooldown = 0.6					-- 冷却时间（秒）
+
+tt = RT("arrow", "bullet")
+tt.bullet.damage_min = 2		-- 子弹最小伤害
+tt.bullet.damage_max = 5		-- 子弹最大伤害
+```
+
+与近战攻击同理可以增加多个远程攻击，**释放优先级**为：释放概率最低优先，释放概率相同时冷却时间最长优先，冷却时间相同时根据攻击序号决定。
+
+### 1.5.1 多次攻击
+
+与近战攻击同理。
+攻击的 `loops` 属性可以实现一次攻击多次。
+攻击的 `hit_times` 属性可以实现每次攻击造成多次伤害。
+
+**示例**：
+```lua
+tt.ranged.attacks[1].loops = 2             -- 连续攻击 2 次
+tt.ranged.attacks[1].animations = {
+	"start",		-- 前摇动画
+	"loop",			-- 每次攻击播放的动画
+	"end"			-- 攻击完毕后播放的动画，可选
+}
+tt.ranged.attacks[1].hit_times = { fts(10), fts(15) } -- 每次攻击造成 2 次伤害，间隔分别为 10 帧和 15 帧
+```
+
+### 1.5.2 子弹落地生成实体
+
+在子弹组件中设置 `hit_payload`，可以让子弹命中时在落点生成一个实体。
+
+**示例**：
+```lua
+tt = RT("arrow", "bullet")
+tt.bullet.hit_payload = "decal_bolin_mine"  -- 地雷
+```
+
+---
+
+## 1.6 修改器
+
+所有修改其他实体属性的实体统称为**修改器（Modifier，简称 Mod）**，主要用于造成一些状态效果或持续伤害。
+
+### 1.6.1 让攻击附带效果
+
+- **近战攻击**：直接给攻击增加 `mod` 属性。
+- **远程攻击**：增加到子弹模板的 `bullet` 组件的 `mod` 属性上。
+
+**示例**：
+```lua
+-- 近战附带燃烧
+tt.melee.attacks[1].mod = "mod_lava"
+
+-- 远程子弹附带中毒
+bullet_tt.bullet.mod = "mod_poison"
+```
+
+### 1.6.2 修改器限制
+
+#### 1. 禁止共存
+
+`modifier` 组件的 `bans` 属性可以让**目标拥有当前修改器时禁止指定修改器作用于目标上。**
+`ban_types` 属性则是禁止其指定的**修改器类型**。
+
+**示例**：
+```lua
+local mod_lava = E:register_t("mod_lava", "modifier")
+mod_lava.modifier.bans = { "mod_freeze" }			-- 当目标有 mod_lava 燃烧时无法被 mod_freeze 冻结
+mod_lava.modifier.ban_types = { MOD_TYPE_FREEZE } 	-- 当目标有 mod_lava 燃烧时禁止所有冻结类修改器
+```
+
+所有修改器类型见 [2. 常量 > 修改器类型](/docs/reference/constants#修改器类型)
+
+#### 2. 移除禁止的修改器
+
+`modifier` 组件的 `remove_banned` 属性可以在当前修改器作用在目标上时**移除目标上被禁止的修改器**。
+
+**示例**：
+```lua
+local mod_lava = E:register_t("mod_lava", "modifier")
+mod_lava.modifier.bans = { "mod_freeze" }
+super_lava.modifier.remove_banned = true   -- 如果目标身上有 mod_freeze 时，直接移除它
+```
+
+#### 3. 叠加规则
+
+`modifier` 组件提供了几个属性，可以规定相同修改器的叠加规则（**三选一**）：
+1. `allows_duplicates`：**允许叠加**多个相同修改器。
+2. `replaces_lower`：**只保留等级最高的修改器**，移除最低等级的修改器。
+3. `resets_same`：仅刷新已有的相同修改器的**持续时间**。
+
+**示例**：
+```lua
+local mod_lava = E:register_t("mod_lava", "modifier")
+mod_lava.modifier.allows_duplicates = true   -- 允许叠加多个 mod_lava
+-- 或
+mod_lava.modifier.replaces_lower = true      -- 只保留等级最高的那个
+-- 或
+mod_lava.modifier.resets_same = true         -- 不叠加，只刷新持续时间
+```

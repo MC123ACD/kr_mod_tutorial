@@ -1,0 +1,346 @@
+---
+title: "7. 调试与错误处理"
+---
+
+## 7.1 断点
+
+断点用于调试代码，可以在代码的某一行设一个断点，程序运行到那里就会停下来，并提供一些详细信息。
+
+### 7.1.1 断点的使用
+
+1. **设置断点**：在代码行号左侧单击，会出现一个红点。  
+
+<TutorialImage src="/media/pasted-image-20251225185539.png" alt="" width={227} height={171} className="not-prose" />
+
+2. **启动调试**：使用 DEBUG 模式运行
+
+<TutorialImage src="/media/pasted-image-20251225185723.png" alt="" width={375} height={213} className="not-prose" />
+
+3. **程序自动在第一个可执行行暂停**（调试模式默认会在第一行中断）。  
+
+<TutorialImage src="/media/pasted-image-20251225185853.png" alt="" width={294} height={197} className="not-prose" />
+
+4. **查看变量**：在“变量”面板中可以看到所有局部变量，或者直接把鼠标悬停在代码中的变量上。  
+
+<TutorialImage src="/media/pasted-image-20251225190451.png" alt="" width={475} height={233} className="not-prose" />
+
+5. **单步执行**：点击“逐过程”按钮（或按 `F10`），程序会执行下一行代码。你可以看到变量的变化。 
+
+<TutorialImage src="/media/pasted-image-20251225191640.png" alt="" width={500} height={225} className="not-prose" />
+
+### 7.1.2 控制栏说明
+
+| 按钮       | 快捷键         | 作用                                 |
+| -------- | ----------- | ---------------------------------- |
+| **继续**   | `F5`        | 运行到下一个断点                           |
+| **逐过程**  | `F10`       | 执行下一行。如果这一行是函数调用，不进入函数内部，直接运行完整个函数 |
+| **单步调试** | `F11`       | 执行下一行。如果这一行是函数调用，就跳进函数内部，逐行执行。     |
+| **单步跳出** | `Shift+F11` | 跳出当前函数，回到调用它的地方。                   |
+
+### 7.1.3 调用堆栈
+
+当程序在一个函数里暂停时，调用堆栈会显示**这个函数是被谁调用的**，再上一层又是谁。
+
+```lua
+local current_num = 0
+
+local function third()
+    current_num = 3
+    print("执行 third 函数")   -- 断点打在这里
+end
+
+local function second()
+    current_num = 2
+    print("执行 second 函数")
+    third()
+end
+
+local function first()
+    current_num = 1
+    print("执行 first 函数")
+    second()
+end
+
+first()
+```
+
+运行调试，程序在 `third` 函数内暂停。打开“调用堆栈”面板，你会看到：
+
+```lua
+函数		模块			代码行
+third 	test.lua 	5:1
+second 	test.lua 	12:1
+first 	test.lua 	19:1
+(main) 	test.lua 	22:1
+```
+- **最上面**：当前正在执行的位置（`third` 函数）
+- **往下**：调用顺序 `first` → `second` → `third`
+- 点击堆栈中的任意一行，可以跳转到对应的代码，查看那一层的变量值。
+
+### 7.1.4 特殊断点
+
+右键单击断点（红点），可以设置更高级的触发条件。
+
+#### 1. 条件断点（表达式）
+
+只有满足某个条件时，断点才会生效。
+
+**示例**：当 `i == 99` 时触发断点
+```lua
+for i = 1, 100 do
+    local current = i   -- 在这里设置条件断点：i == 99
+    print(current)
+end
+```
+
+#### 2. 命中断点（命中次数）
+
+命中 N 次后才会触发的断点。
+
+**示例**：命中 3 次后触发断点
+```lua
+local fruits = { "苹果", "香蕉", "橙子", "葡萄", "西瓜" }
+
+for _, fruit in ipairs(fruits) do
+    print("处理: ", fruit)		-- 添加命中断点：设置 “命中次数” 为 3
+end
+-- 处理橙子时触发断点
+```
+
+#### 3. 日志断点（记录点）
+
+**不会暂停程序**，只在触发时输出一段信息到控制台。相当于一个临的的 `print`。
+- 日志信息中可以用 `{变量名}` 来输出变量值。
+
+**示例**：
+```lua
+local a = 1
+
+for i = 1, 10 do
+    a = a + 1		-- 添加日志断点：输出 "i = {i}"
+end
+
+--[[ 输出
+i = 1.0
+i = 2.0
+...
+]]
+```
+
+#### 4. 等待断点（触发的断点）
+
+只有当指定的另一个断点先被触发后，当前等待断点才会生效。
+
+**示例**：
+```lua
+for i = 1, 100 do
+    print(a)   -- 条件断点：条件 i == 50
+    print(-a)  -- 等待断点：等待条件断点触发
+    a = a + 1
+end
+-- 当 i == 50 时，条件断点触发，紧接着触发等待断点
+```
+
+---
+
+## 7.2 其他调试工具
+
+### 7.2.1 调试控制台
+
+当程序在断点处暂停时，你可以打开“调试控制台”面板，直接执行 Lua 代码，实时查看或修改变量。
+
+```lua
+local inventory = {
+    items = {{id=1, name="药水", count=5}},
+    gold = 1000
+}
+
+local function find_item_by_name(name)
+    for _, item in ipairs(inventory.items) do
+        if item.name == name then return item end
+    end
+    
+    return nil
+end
+
+print("断点打在这里")   -- 暂停后，在控制台输入：
+-- > inventory.gold			-> 查看 gold
+-- > inventory.gold = 2000	-> 修改 gold
+-- > find_item("药水")		-> 调用函数
+```
+
+<TutorialImage src="/media/pasted-image-20251225203906.png" alt="" width={358} height={276} className="not-prose" />
+
+### 7.2.2 监视变量
+
+当有大量变量时，可以把它们添加到“监视”面板便于查看值。
+
+```lua
+local complex_data = {
+    users = {
+    	{
+    		name = "Alice",
+    		scores = { 85, 92 ,78 }
+    	}
+    },
+    config = {
+    	weights = { 0.3 ,0.4 ,0.3 }
+    }
+}
+
+for i, user in ipairs(complex_data.users) do
+    -- 在“监视”中添加：
+    --   user.name
+    --   #user.scores
+    --   complex_data.config.weights[1]
+    local sum = 0   -- 断点打在这里
+    
+    for j, score in ipairs(user.scores) do
+        sum = sum + score * complex_data.config.weights[j]
+    end
+end
+```
+
+断点触发后“监视”面板显示：
+```lua
+user.name = "Alice"
+#user.scores = 3.0
+complex_data.config.weights[1] = 0.3
+```
+
+---
+
+## 7.3 错误处理
+
+即使代码写得很小心，运行时仍然可能出错。Lua 提供了几种机制来捕获和处理这些错误。
+
+### 7.3.1 错误信息
+
+```lua
+local function test_fn()
+    a.b.c = 123		-- a 是 nil，不能索引
+end
+
+test_fn()
+--[[ 输出
+lua: test.lua:2: attempt to index global 'a' (a nil value)
+stack traceback:
+	test.lua:2: in function 'test_fn'
+	test.lua:5: in main chunk
+--]]
+```
+
+- `test.lua:2` 错误的路径与行数。
+- `attempt to index global 'a' (a nil value)` 错误信息：尝试索引 nil 值。
+- `stack traceback` 调用堆栈：从下往上看，可以追踪到错误是怎么一步步发生的。
+- `test.lua:5: in main chunk` 在主代码块先执行了第 5 行代码。
+- `test.lua:2: in function 'test_fn'` 最后执行了 `test_fn` 函数中的第 2 行。
+
+### 7.3.2 错误处理函数
+
+#### 1. 抛出错误
+
+```lua
+error(信息: str, 错误级别?: int)
+```
+- 错误级别默认为 1。
+
+**示例**：
+```lua
+local function validate_age(age)
+    if age < 0 then
+        error("年龄不能为负数", 2)
+    end
+end
+
+validate_age(-5)
+
+--[[ 输出
+年龄不能为负数
+stack traceback:
+	test.lua:3: in function 'validate_age'
+	test.lua:7: in main chunk
+]]
+```
+
+#### 2. 断言
+
+`assert` 检查条件是否为真，如果为假，就抛出错误。
+
+```lua
+assert(条件: bool, 错误信息?: str, 参数?: any...) -> 参数: any...
+```
+- 错误信息默认为 `"assertion failed!"`。
+
+**示例**：
+```lua
+local function validate_age(age)
+    assert(age > 0, "年龄不能为负数")
+end
+
+validate_age(-5)
+
+--[[ 输出
+年龄不能为负数
+stack traceback:
+	test.lua:2: in function 'validate_age'
+	test.lua:5: in main chunk
+]]
+```
+
+#### 3. 保护调用
+
+`pcall` 在“保护模式”下执行一个函数。如果函数内部出错，不会崩溃，而是返回 `false` 和错误信息。
+
+```lua
+pcall(保护函数: func, 函数参数: any...) -> 是否有错误: bool, 返回值|错误信息: any|str...
+```
+
+**示例**：
+```lua
+local function failing_function()
+    error("出错了！")
+end
+
+success, err = pcall(failing_function)
+if not success then
+    print("捕获错误: ", err)
+end
+
+print("继续运行")
+--[[ 输出
+捕获错误: test.lua:2: 出错了！
+继续运行
+]]
+```
+
+#### 4. 带错误处理器的保护调用
+
+`xpcall` 比 `pcall` 多了一个参数：**错误处理器**。当函数出错时，会先调用这个处理器，你可以在这里记录日志、获取完整堆栈等。带错误处理的保护调用
+
+```lua
+xpcall(保护函数: func, 信息处理函数: func, 函数参数: any...) -> 是否有错误: bool, 返回值|处理后的信息: any|str...
+```
+
+**示例**：
+```lua
+-- 错误处理函数
+local function error_handler(err)
+    -- err 参数是错误信息
+    print("发生错误: ", err)
+end
+
+local function failing_function()
+    error("出错了！")
+end
+
+local success, result = xpcall(failing_function, error_handler)
+print("继续运行")
+
+--[[ 输出
+发生错误: test.lua:8: 出错了！
+继续运行
+]]
+```
+
+---

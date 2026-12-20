@@ -1,0 +1,18 @@
+{
+  "title": "总结",
+  "pages": [
+    "templates",
+    "constants",
+    "levels",
+    "tech-tree",
+    "tables",
+    "achievements",
+    "keys",
+    "utility-functions",
+    "script-functions",
+    "library",
+    "other-functions",
+    "classes",
+    "level-logic"
+  ]
+}

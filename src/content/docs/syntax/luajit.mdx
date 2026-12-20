@@ -1,0 +1,347 @@
+---
+title: "8. LuaJIT"
+---
+
+LuaJIT 是一个**高性能的 Lua 解释器和即时编译器**（Just-In-Time Compiler）用于优化运行速度并提供了一些功能。
+
+## 8.1 代码跳转
+
+`goto` 可以在函数内部**直接跳转到指定的标签位置**。
+
+```lua
+::标签名::      -- 定义标签
+goto 标签名     -- 跳转到该标签
+```
+- 不能从外层跳进内层代码块。
+- **不能跳过局部变量的初始化**：如果跳过了 `local a = 10` 这一行，后面使用 `a` 可能会出错。
+
+**示例 1**：跳过本轮循环
+```lua
+for i = 1, 10 do
+    if i % 2 == 0 then
+        goto continue		-- 直接跳过后面的打印
+    end
+    
+    print("奇数: ", i)
+    
+    ::continue::
+end
+
+--[[ 输出
+奇数: 1
+奇数: 3
+奇数: 5
+...
+]]
+```
+
+**示例 2**：跳出多重嵌套循环
+```lua
+for i = 1, 3 do
+    for j = 1, 3 do
+        if i == 2 and j == 2 then
+            print("找到目标，跳出所有循环")
+            goto exit_loops
+        end
+        
+        print(i, j)
+    end
+end
+
+::exit_loops::
+print("继续执行后续代码")
+--[[ 输出
+1	1
+1	2
+1	3
+2	1
+找到目标，跳出所有循环
+继续执行后续代码
+--]]
+```
+
+**示例 3**：卫语句
+```lua
+-- 在非函数中模拟"提前返回"逻辑
+local x = -1
+
+if x <= 0 then
+    print("x 必须大于0")
+    goto end_process
+end
+
+if x > 100 then
+    print("x 不能超过100")
+    goto end_process
+end
+
+print("x 有效: " .. x)
+
+::end_process::
+print("验证完成")
+--[[ 输出
+x 必须大于0
+验证完成
+]]
+```
+
+---
+
+## 8.2 bit 库
+
+bit 库用于**操作二进制位**。
+
+### 8.2.1 按位或
+
+```lua
+bit.bor(操作数1: int, 操作数: int...) -> 结果: int
+```
+- **作用**：对多个数字进行按位**或**运算（对应位只要有一个为 1，结果位为 1）。
+
+**示例**：
+```lua
+local a = 1  				-- 0001
+local b = 2  				-- 0010
+
+local perm = bit.bor(a, b) 	-- 0011
+print(perm)  --> 3
+```
+
+### 8.2.2 按位与
+
+```lua
+bit.band(操作数1: int, 操作数: int...) -> 结果: int
+```
+- **作用**：对多个数字进行按位**与**运算（对应位都为 1 时，结果位才为 1）。
+
+**示例**：
+```lua
+local a = 3  					-- 0011
+local b = 7  					-- 0111
+
+local result = bit.band(a, b)  	-- 0011
+print(result)  --> 3
+```
+
+### 8.2.3 按位异或
+
+```lua
+bit.bxor(操作数1: int, 操作数: int...) -> 结果: int
+```
+- **作用**：对多个数字进行按位**异或**运算（对应位相同为 0，不同为 1）。
+
+**示例**：
+```lua
+local a = 15  					-- 0000 1111
+local b = 33  					-- 0011 0011
+
+local result = bit.bxor(a, b)  	-- 0011 1100
+print(result)    				--> 46
+```
+
+### 8.2.4 按位取反
+
+```lua
+bit.bnot(要取反的数字: int) -> 结果: int
+```
+- **作用**：对数字的每一个二进制位取反（0 变 1，1 变 0）。
+
+**示例**：
+```lua
+print(bit.bnot(0))     --> -1	(11111111 11111111 11111111 11111111)（考虑补码后为 -1）
+print(bit.bnot(1))     --> -2	(11111111 11111111 11111111 11111110)
+print(bit.bnot(0xFF))  --> -256	(11111111 11111111 11111111 00000000)
+```
+
+### 8.2.5 逻辑左移
+
+```lua
+bit.lshift(要移动的数字: int, 移动位数: int) -> 结果: int
+```
+- **作用**：将数字的二进制位向左移动 `n` 位，右侧补 0（相当于乘以 2 的 `n` 次方，但会溢出）。
+
+**示例**：
+```lua
+print(bit.lshift(1, 3))   	--> 0001 << 3 = 1000
+print(bit.lshift(1, 32))  	--> 1 << 32 = 1（移位 32 位相当于未移动）
+```
+
+### 8.2.6 逻辑右移
+
+```lua
+bit.rshift(要移动的数字: int, 移动位数: int) -> 结果: int
+```
+- **作用**：将数字的二进制位向右移动 `n` 位，左侧补 0（相当于除以 2 的 `n` 次方并向下取整，仅对非负数有效）。
+
+**示例**：
+```lua
+print(bit.rshift(8, 3))    --> 1000 >> 3 = 0001
+print(bit.rshift(-1, 1))   --> 2147483647（负数逻辑右移结果为正）
+```
+
+### 8.2.7 循环左移
+
+```lua
+bit.rol(要移动的数字: int, 移动位数: int) -> 结果: int
+```
+- **作用**：将数字的二进制位向左移动 `n` 位，左侧溢出的位补到右侧空缺处（循环移位）。
+
+**示例**：
+```lua
+print(bit.rol(0x80000001, 1))  --> 3
+```
+
+### 8.2.8 循环右移
+
+```lua
+bit.ror(要移动的数字: int, 移动位数: int) -> 结果: int
+```
+- **作用**：将数字的二进制位向右移动 `n` 位，右侧溢出的位补到左侧空缺处（循环移位）。
+
+**示例**：
+```lua
+print(bit.ror(0x00000003, 1))  --> -2147483647(0x80000001)
+```
+
+### 8.2.9 算术右移
+
+```lua
+bit.arshift(要移动的数字: int, 移动位数: int) -> 结果: int
+```
+- **作用**：将数字的二进制位向右移动 `n` 位，**左侧补符号位**（正数补 0，负数补 1），保证符号不变。
+
+**示例**：
+```lua
+print(bit.arshift(8, 3))    --> 1（正数，同逻辑右移）
+print(bit.arshift(-8, 3))   --> -1（负数，保持符号）
+print(bit.arshift(-1, 1))   --> -1（-1 >> 1 = -1）
+```
+
+### 8.2.10 转换为 32 位整数
+
+```lua
+bit.tobit(要转换的数字: int) -> 32位有符号整数: int
+```
+- **作用**：将任意数字向 0 舍入为 **32 位有符号整数**。
+
+**示例**：
+```lua
+print(bit.tobit(2.5))		--> 输出 2
+print(bit.tobit(-3.14))  	--> 输出 -3
+print(bit.tobit(2^33))   	--> 输出 0（超出 32 位溢出）
+```
+
+### 8.2.11 转换为十六进制字符串
+
+```lua
+bit.tohex(要转换的数字: int, 输出的最少字符位数?: int) -> 十六进制字符串: str
+```
+- **作用**：将数字转换为十六进制字符串表示。
+
+**示例**：
+```lua
+print(bit.tohex(255))      --> 000000ff
+print(bit.tohex(255, 4))   --> 00ff
+print(bit.tohex(0x1A, 2))  --> 1a
+```
+
+### 8.2.12 字节交换
+
+```lua
+bit.bswap(x: 要交换字节的数字) -> 结果: int
+```
+- **作用**：将 32 位整数的 4 个字节顺序颠倒（常用于大端/小端字节序转换）。
+
+**示例**：
+```lua
+local swapped = bit.bswap(0x12345678)
+print(bit.tohex(swapped))       --> 78563412
+```
+
+---
+
+## 8.3 FFI
+
+FFI 允许直接调用 C 函数、使用 C 数据类型和内存操作，无需编写 C 扩展模块。
+
+**基本工作流程**：
+1. 用 `ffi.cdef` 声明 C 函数和类型
+2. 调用 `ffi.C.函数名` 来执行 C 函数
+3. 用 `ffi.new`、`ffi.cast` 等创建和操作 C 数据
+
+**示例**：
+```lua
+local ffi = require("ffi")
+
+-- 声明要用的 C 函数
+ffi.cdef [[
+    double sin(double x);
+    double sqrt(double x);
+]]
+
+-- 调用
+print("sin(90°) = ", ffi.C.sin(math.pi / 2))  --> 1
+print("sqrt(4) = ", ffi.C.sqrt(4))    		  --> 2
+```
+
+### 8.3.1 使用 C 结构体
+
+```lua
+local ffi = require("ffi")
+
+ffi.cdef[[
+    typedef struct {
+        int x;
+        int y;
+    } Point;
+]]
+
+-- 创建 Point 实例（自动初始化为 0）
+local p = ffi.new("Point")
+p.x = 10
+p.y = 20
+print(p.x, p.y)   --> 10 20
+
+-- 创建并初始化
+local p2 = ffi.new("Point", {x = 30, y = 40})
+print(p2.x, p2.y)   --> 30 40
+```
+
+### 8.3.2 内存管理
+
+FFI 不会自动帮你释放 C 分配的内存，你需要像 C 语言一样自己调用 `free`。忘记释放会导致内存泄漏。
+
+```lua
+local ffi = require("ffi")
+
+ffi.cdef [[
+    void* malloc(size_t size);
+    void free(void* ptr);
+]]
+
+-- 分配 10 个 int 的空间
+local size = 10 * ffi.sizeof("int")
+local buffer = ffi.C.malloc(size)
+
+if buffer ~= ffi.NULL then
+    -- 把这块内存当作 int 数组来用
+    local int_array = ffi.cast("int*", buffer)
+
+    for i = 0, 10 do
+        int_array[i] = i * 2
+        print(str.format("int_array[%d] = %d", i, int_array[i]))
+    end
+
+    -- 用完后一定要释放，否则内存泄漏
+    ffi.C.free(buffer)
+end
+
+--[[ 输出
+int_array[0] = 0
+int_array[1] = 2
+int_array[2] = 4
+...
+]]
+```
+
+---

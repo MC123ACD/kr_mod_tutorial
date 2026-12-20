@@ -1,0 +1,13 @@
+{
+  "title": "第 1 节 - 语法",
+  "pages": [
+    "basics",
+    "control-flow",
+    "functions",
+    "tables",
+    "strings",
+    "modules",
+    "debugging",
+    "luajit"
+  ]
+}

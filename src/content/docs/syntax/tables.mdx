@@ -1,0 +1,750 @@
+---
+title: "4. 表"
+---
+
+表是一个容器可以帮助你管理同类数据，通过表可以实现数组、字典、对象、模块等几乎所有复杂数据结构。
+
+## 4.1 表的创建
+
+你可以使用除 `nil` 以外的任何值（如数字、字符串，甚至另一个表）来作为键，并存储任何类型的值。
+
+**语法**：
+```lua
+{ [键] = 值, ... }
+```
+- 键（Key）：用于在表中查找值。
+
+**示例**：
+```lua
+local player = {
+    ["level"] = 5,
+    ["class"] = "战士",
+    ["health"] = 100,
+}
+```
+
+### 4.1.1 创建表的语法糖
+
+当键为普通字符串时（**不包含其他类型的值、空格、连字符等特殊字符**）可以省略方括号与双引号。
+
+```lua
+local complex_keys = {
+	level = 5,
+    class = "战士",
+    health = 100,
+    
+    ["full name"] = "张三",	-- 包含空格
+    ["score-100"] = 95,		-- 包含连字符
+    [true] = "布尔键",		-- 其他类型值作为键
+    [123] = "数字键",
+}
+```
+
+### 4.1.2 作为数组使用
+
+每个不写键的值会被自动分配连续的整数键，从 **1** 开始。**所有整数的键值对，称为表的数组部分**。
+
+```lua
+local monsters = { "僵尸", "骷髅", "蜘蛛", "土匪" }
+
+-- 等价于
+local monsters = { 
+	[1] = "僵尸", 
+	[2] = "骷髅", 
+	[3] = "蜘蛛", 
+	[4] = "土匪" 
+}
+```
+
+---
+
+## 4.2 表的操作
+
+### 4.2.1 访问表中元素
+
+可以用点号 `.` 或方括号 `[]` 来访问表中元素。
+
+```lua
+local player = {
+    name = "小明",
+    level = 10,
+    items = {
+    	"木剑",
+    	"木盾",
+    }
+}
+
+print("玩家姓名: ", player.name)		--> 玩家姓名: 小明
+print("玩家等级: ", player["level"])	--> 玩家等级: 10
+
+local items = player.items
+print("拥有的物品: ", items[1], items[2])	--> 拥有的物品：木剑，木盾
+-- 不推荐 player.items[1], player.items[2] 因为多次访问了 player.items 性能较差
+
+print("abc: ", player["abc"])		--> nil（不存在的键都是 nil）
+```
+- **非普通字符串命名的键**只能用方括号访问。
+- 访问不存在的键会得到 `nil`，不会报错。
+
+#### 安全访问表
+
+如果直接写 `players[1].name`，如果 `players[1]` 是 `nil` 使用 `.` 或 `[]`，程序就会报错。
+
+可以使用逻辑运算符，**一步一步地检查**。
+
+```lua
+local players = {}  -- 空表，没有 1 这个键
+
+local player = players[1]
+-- 如果第一个环节是 nil，player_name 就是 "未知"
+local player_name = player and player.name or "未知"
+
+print("第一个玩家名称: ", player_name)  --> 未知
+```
+
+### 4.2.2 冒号语法糖
+
+表可以存储函数，Lua 提供了**冒号语法糖**，自动将表传递给函数让表访问函数更自然。
+
+ ```lua
+local enemy = {
+	health = 100
+}
+
+function enemy:take_damage(value)
+	self.health = self.health - value
+	print("造成伤害：", value)
+end
+
+enemy:take_damage(10)			--> 造成伤害：10
+
+-- 等价于
+function enemy.take_damage(self, value)
+	self.health = self.health - value
+	print("造成伤害：", value)
+end
+
+enemy.take_damage(enemy, 10)	--> 造成伤害：10
+ ```
+
+### 4.2.3 表长度运算符
+
+`#` 返回表**数组部分**的长度，遇到 `nil` 就会停止计数。
+
+```lua
+-- 连续数组
+local arr1 = { 1, 2, 3, 4, 5 }
+print(#arr1)   --> 5
+
+-- 不连续数组
+local arr2 = { 1, nil, 3, 4, 5 }
+print(#arr2)   --> 1（遇到第一个 nil 就停止）
+
+-- 字典部分不影响长度
+local mixed = { "a", "b", "c", name = "测试" }
+print(#mixed)  --> 3（只算数组部分）
+```
+
+---
+
+## 4.3 表相关函数
+
+Lua 提供了几个内置函数来方便操作表。
+
+### 4.3.1 插入元素到数组
+
+```lua
+table.insert(表: table, 元素: any)			-- 在末尾插入
+table.insert(表: table, 位置: int, 元素: any)		-- 在指定位置插入
+```
+- **作用**：在数组的指定位置插入元素，**后续元素自动后移**。
+
+**示例**：
+```lua
+local items = { "剑" }
+
+-- 添加元素到数组末尾
+table.insert(items, "药水")
+
+items[#items + 1] = "地图"   -- 等价于在末尾插入
+
+for i = 1, #items do
+	print(i, items[i])
+end
+
+--[[ 输出
+1 木剑
+2 药水
+3 地图
+]]
+```
+
+### 4.3.2 移除数组元素
+
+```lua
+table.remove(表: table, 位置?: int) -> 被移除的元素: any
+```
+- **作用**：移除数组中指定位置的元素，**后续元素自动前移**。
+- 不指定位置时，默认移除末尾元素。
+
+**示例**：
+```lua
+local items = {
+    "剑",
+    "盾",
+    "地图",
+}
+
+local removed = table.remove(items, 2)	-- 移除第二个索引的元素（盾）
+
+for i = 1, #items do
+	print(i, items[i])
+end
+--[[ 输出
+1 剑
+2 地图
+]]
+```
+
+### 4.3.3 连接为字符串
+
+```lua
+table.concat(表, 分隔符?: str, 起始索引?: int, 结束索引?: int) -> 连接后的字符串: str
+```
+- **作用**：将数组部分连接成一个字符串。
+
+**示例**：
+```lua
+local words = { "Hello", "Lua", "World", "!" }
+
+print(table.concat(words))          	--> HelloLuaWorld!
+print(table.concat(words, " "))     	--> Hello Lua World !
+print(table.concat(words, ", ", 2, 3)) 	--> Lua, World
+```
+
+### 4.3.4 排序
+
+```lua
+table.sort(表, 比较函数?: function(a, b) -> bool)
+```
+- **作用**：对数组部分进行排序。
+- 不指定函数时，根据数字升序排序。
+
+<Callout type="info" title="信息">
+
+比较函数参数应有两个，返回布尔值。返回 `true` 时表示 a 应该在 b 前面。
+
+</Callout>
+
+**示例**：按数字大小排序
+```lua
+local numbers = {5, 2, 8, 1, 9, 3}
+-- 升序排序
+table.sort(numbers, function(a, b)
+    return a < b
+end)
+print(table.concat(numbers, ", "))   --> 1, 2, 3, 5, 8, 9
+
+-- 降序排序
+table.sort(numbers, function(a, b)
+    return a > b
+end)
+print(table.concat(numbers, ", "))   --> 9, 8, 5, 3, 2, 1
+```
+
+---
+
+## 4.4 表的遍历
+
+### 4.4.1 ipairs
+
+`ipairs` 专门用于遍历数组部分（索引从 1 开始连续），遇到 `nil` 就停止。
+
+**语法**：
+```lua
+for 索引, 值 in ipairs(表) do
+	-- 循环体
+end
+```
+
+**示例**：
+```lua
+local colors = {"红色", "绿色", "蓝色"}
+
+for i, color in ipairs(colors) do
+    print(i, color)
+end
+
+-- 等价于但可读性更好
+for i = 1, #colors do
+	print(i, colors[i])
+end
+
+--[[ 输出
+1 红色
+2 绿色
+3 蓝色
+]]
+```
+
+#### 原理
+
+```lua
+local fruits = {"苹果", "香蕉", "橙子"}
+
+local iter = function(state, index)
+    index = index + 1
+    local value = state[index]
+    
+    if value then
+        return index, value
+    end
+end
+
+-- 不可变状态
+local state = fruits
+-- 控制变量
+local control = 0 -- 初始索引 0
+
+-- 第一次调用
+local i, v = iter(state, control)
+
+while i do
+    print(i, v)
+    i, v = iter(state, i)          -- 用上一次的 i 作为新的控制变量
+end
+
+--[[ 输出
+1 苹果
+2 香蕉
+3 橙子
+]]
+```
+
+### 4.4.2 pairs
+
+`pairs` 遍历表中的**所有键值对**（包括数组部分和字典部分），但**遍历顺序不确定**。
+
+**语法**：
+```lua
+for 键, 值 in pairs(表) do
+    -- 循环体
+end
+```
+
+**示例**：
+```lua
+local student = {
+    "小明",					-- 数组部分，索引 1
+    "男",					-- 数组部分，索引 2
+    age = 18,				-- 字典部分
+    grade = "高三",			-- 字典部分
+}
+
+for key, value in pairs(student) do
+    print(key, value)
+end
+
+--[[ 输出
+1 小明
+age 18
+2 男
+grade 高三
+]]
+```
+
+#### 原理
+
+`pairs` 的原理与 `ipairs` 类似，但它使用 Lua 内置的 `next` 函数作为迭代器：
+
+```lua
+local fruits = {
+	a = "苹果", 
+	"香蕉", 
+	"橙子"
+}
+
+-- 不可变状态
+local state = fruits
+-- 控制变量
+local control = 0 -- 初始索引 0
+
+-- 第一次调用
+local k, v = next(state, control)
+
+while k do
+    print(k, v)
+    k, v = next(state, k)          -- 用上一次的 i 作为新 control
+end
+
+--[[ 输出
+1 香蕉
+2 橙子
+a 苹果
+]]
+```
+
+---
+
+## 4.5 值类型与引用类型
+
+### 4.5.1 值类型
+
+数字、字符串、布尔、`nil` 是值类型，当其被赋值给另一个变量时会自动创建**副本**，修改变量时原值不会被影响。
+
+```lua
+local num1 = 1
+local num2 = num1	-- 自动创建 num1 副本
+
+num2 = 2
+
+print(num1)		--> 1（num1 没有被 num2 的赋值影响）
+print(num2)		--> 2
+```
+
+### 4.5.2 引用类型
+
+表是**引用类型**。当你把一个表赋值给另一个变量时，它们指向的是**同一个表**，而不是复制一份。
+
+```lua
+local original = { x = 10, y = 20 }
+local reference = original  -- 不是复制，是引用同一个表
+
+reference.x = 100  -- 修改引用也会影响原始表
+print(original.x)  --> 100
+```
+
+#### 比较引用类型
+
+引用类型比较的是引用，而不是内容。
+
+```lua
+local same1 = {1, 2, 3}
+local same2 = same1
+local different = {1, 2, 3}
+
+-- 打印引用类型输出的是引用
+print(same1)		--> table: 66C0
+print(same2)		--> table: 66C0
+print(different)	--> table: 0B88
+
+print(same1 == different)	--> false（不同表，尽管内容相同）
+print(same1 == same2)		--> true（同一表）
+```
+
+## 4.6 表的复制与合并
+
+由于表是引用类型，无法直接复制，所以需要自行实现复制，表的复制核心原理是将**值类型提取出来放到一个新表中**。
+
+### 4.6.1 浅复制
+
+只复制第一层，嵌套的表仍是引用。
+
+```lua
+---浅复制表
+---@param original table 原始表
+---@return table 复制后的表
+local function shallow_copy(original)
+    local copy = {}
+    
+    for k, v in pairs(original) do
+        copy[k] = v
+    end
+    
+    return copy
+end
+
+local original = { a = 1, b = { x = 10 } }
+local copy = shallow_copy(original)
+copy.a = 100
+print(original.a)		--> 1（完全独立）
+
+original.b.x = 999
+print(copy.b.x)   --> 999（因为 b 是同一个表）
+```
+
+### 4.6.2 深复制
+
+完全独立，递归复制所有嵌套表。
+
+```lua
+---深复制表，简化版不考虑循环引用
+---@param original table 原始表
+---@return table 复制后的表
+local function deep_copy(original)
+    if type(original) ~= "table" then
+        return original
+    end
+
+    local copy = {}
+
+    for k, v in pairs(original) do
+        copy[k] = deep_copy(v)
+    end
+
+    return copy
+end
+
+local original = { a = 1, b = { x = 10 } }
+local deep = deep_copy(original)
+original.b.x = 888
+
+print(deep.b.x)   --> 10（独立副本，不受影响）
+```
+
+### 4.6.3 浅合并
+
+后覆盖前，嵌套表仍是引用。
+
+```lua
+---浅合并表
+---@param t1 table 表 1
+---@param t2 table 表 2
+---@return table 合并后的表
+local function shallow_merge(t1, t2)
+    local result = {}
+    
+    for k, v in pairs(t1) do
+        result[k] = v
+    end
+    
+    for k, v in pairs(t2) do
+        result[k] = v
+    end
+    
+    return result
+end
+
+local m1 = { a = 1, b = { x = 10 } }
+local m2 = { b = { y = 20 }, c = 3 }
+local merged = shallow_merge(m1, m2)
+
+for key, value in pairs(merged) do
+    if type(value) == "table" then
+        for k, v in pairs(value) do
+            print("  ", k, v)
+        end
+    else
+        print(key, value)
+    end
+end
+--[[ 输出
+a 1
+  	y 20
+c 3
+]]
+```
+
+### 4.6.4 深合并
+
+递归合并嵌套表。
+
+```lua
+---深合并表，简化版不考虑循环引用
+---@param t1 table 表 1
+---@param t2 table 表 2
+---@return table 合并后的表
+local function deep_merge(t1, t2)
+    local result = {}
+    
+    for k, v in pairs(t1) do
+        result[k] = v
+    end
+    
+    for k, v in pairs(t2) do
+    	-- 被合并的值与合并的值都为表时进一步递归合并
+        if type(result[k]) == "table" and type(v) == "table" then
+            result[k] = deep_merge(result[k], v)
+        else
+            result[k] = v
+        end
+    end
+    
+    return result
+end
+
+local m1 = { a = 1, b = { x = 10 } }
+local m2 = { b = { y = 20 }, c = 3 }
+local merged = deep_merge(m1, m2)
+
+for key, value in pairs(merged) do
+    if type(value) == "table" then
+        for k, v in pairs(value) do
+            print("  ", k, v)
+        end
+    else
+        print(key, value)
+    end
+end
+
+--[[ 输出
+a 1
+    x 10
+    y 20
+c 3
+]]
+```
+
+---
+
+## 4.7 元表
+
+元表（**Metatable**）是 Lua 中一种特殊的表，它可以**定义另一个表的行为**。
+
+**可以使表**：
+- **运算符重载**：让表支持 `+`、`-`、`*` 等运算
+- **自定义行为**：改变表读取、赋值时的默认逻辑
+
+<Callout type="info" title="信息">
+
+元表通常使用较少，简单了解一下即可。
+
+</Callout>
+
+### 4.7.1 元方法的类型
+
+元表里可以定义多个特殊函数，每个函数的名字以两个下划线开头，比如 `__add`、`__index`。这些函数称为**元方法**。
+
+| 分类     | 元方法                                                           | 对应操作                                 |
+| ------ | ------------------------------------------------------------- | ------------------------------------ |
+| **算术** | `__add`, `__sub`, `__mul`, `__div`, `__mod`, `__pow`, `__unm` | `+`, `-`, `*`, `/`, `%`, `^`, 负号 `-` |
+| **关系** | `__eq`, `__lt`, `__le`                                        | `==`, `<`, `<=`                      |
+| **库**  | `__tostring`, `__concat`                                      | `print()`、`..` 连接                    |
+| **索引** | `__index`, `__newindex`                                       | 索引不存在的键、给不存在的键赋值                     |
+| **调用** | `__call`                                                      | 把表当作函数调用 `table()`                   |
+
+**示例**：向量类
+```lua
+local Vector = {}
+
+-- 创建新向量
+function Vector.new(x, y)
+    local v = {x = x, y = y}
+    setmetatable(v, Vector)   -- 把 Vector 表作为 v 的元表
+    
+    return v
+end
+
+-- 定义加法
+function Vector.__add(a, b)
+	-- 每次创建新向量，避免引用类型的问题
+    return Vector.new(a.x + b.x, a.y + b.y)
+end
+
+-- 定义打印格式
+function Vector.__tostring(v)
+    return string.format("Vector(%d, %d)", v.x, v.y)
+end
+
+-- 使用
+local v1 = Vector.new(10, 20)
+local v2 = Vector.new(5, 15)
+
+print(v1)   	--> Vector(10, 20)
+print(v2)   	--> Vector(5, 15)
+print(v1 + v2)	--> Vector(15, 35)
+```
+
+<Callout type="info" title="信息">
+
+- 没有大于操作的元方法，进行 `>`, `>=` 操作时会调用反转操作数后的 `__lt`, `__le`。
+- 没有每次索引表的元方法，但可以通过代理表来实现：
+```lua
+local function create_table()
+    return setmetatable({}, {
+        __index = function(table, key)
+            print("索引: " .. key))
+        end
+    })
+end
+
+local new_table = create_table()
+-- 实际每次在操作 proxy 空表
+a = new_table.a	--> 索引: a
+b = new_table.b	--> 索引: b
+```
+
+</Callout>
+
+### 4.7.2 元表函数
+
+#### 1. setmetatable - 给表绑定元表
+```lua
+setmetatable(表: table, 元表: table) -> 元表: table
+```
+
+**示例**：
+```lua
+local mytable = {}
+
+local metatable = {
+    __add = function()
+        return "add"
+    end
+}
+
+-- 将 metatable 绑定到 mytable 上
+setmetatable(mytable, metatable)
+
+print(mytable + 1)		--> add
+```
+
+#### 2. getmetatable - 获取元表
+```lua
+getmetatable(表: table) -> 元表: table
+```
+
+**示例**：
+```lua
+local mytable = {}
+local metatable = {}
+
+setmetatable(mytable, metatable)
+
+local mt = getmetatable(mytable)
+print(mt == metatable)  	--> true
+```
+
+#### 3. rawget - 绕过元方法索引
+```lua
+rawget(表: table, 键: any) -> 值: table
+```
+
+**示例**：
+```lua
+local danger_table = setmetatable({}, {
+    __index = function(table, key)
+        return table[key]
+    end
+})
+
+-- print(danger_table.v)	-- 无限递归栈会溢出
+
+-- 使用 rawget 绕过元方法索引，避免栈溢出
+print(rawget(danger_table, "v"))  --> nil
+```
+
+#### 4. rawset - 绕过元方法赋值
+```lua
+rawset(表: table, 键: any, 值: table)
+```
+
+**示例**：
+```lua
+local secure_table = setmetatable({}, {
+    __newindex = function(table, key, value)
+        if key == "ban_key" then
+            print("无法设置键：", key)
+        end
+    end
+})
+
+secure_table.ban_key = "new"    --> 无法设置键: ban_key!
+print(secure_table.ban_key)     --> nil
+
+-- 使用 rawset 绕过元方法，为被禁止键赋值
+rawset(secure_table, "ban_key", "new")
+print(secure_table.ban_key)     --> new
+```
+
+---
