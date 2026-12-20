@@ -3,7 +3,7 @@ import { createGetUrl } from 'fumadocs-core/source';
 export const appName = '王国保卫战修改教程';
 export const docsRoute = '/docs';
 export const docsImageRoute = '/og/docs';
-export const docsContentPath = 'src/content/docs';
+export const docsContentPath = 'content/docs';
 
 // GitHub repository that contains this documentation. The Pages workflow sets
 // these from the repository being deployed; the defaults are for local usage.

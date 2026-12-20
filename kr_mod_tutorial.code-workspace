@@ -6,5 +6,9 @@
 	],
 	"trae": {
 		"workspaceId": "22192fe3902c23d5b309884c25fc2de7"
-	}
+    },
+    "launch": {
+        "version": "0.2.0",
+        "configurations": []
+    }
 }
