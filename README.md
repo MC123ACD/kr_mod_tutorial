@@ -1,4 +1,4 @@
-# 王国保卫战修改教程
+# kr_mod_tutorial
 
 基于 [Fumadocs](https://fumadocs.dev) 和 Next.js 的中文文档站，内容为《王国保卫战》PC 版一、二、三代修改教程。
 

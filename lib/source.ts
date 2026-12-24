@@ -3,11 +3,18 @@ import { withBasePath } from './base-path';
 import { docsRoute } from './shared';
 import { defineDocs } from 'fumadocs-mdx/macro';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
+import { applyMdxPreset } from 'fumadocs-mdx/config';
+import { remarkMdxMermaid } from 'fumadocs-core/mdx-plugins';
 
 const docs = defineDocs({
   dir: 'content/docs',
   docs: {
     schema: pageSchema,
+    // Collection-level `mdxOptions` replaces Fumadocs' default preset, so
+    // rebuild it and append the Mermaid code-block transformer.
+    mdxOptions: applyMdxPreset({
+      remarkPlugins: [remarkMdxMermaid],
+    }),
   },
   meta: {
     schema: metaSchema,

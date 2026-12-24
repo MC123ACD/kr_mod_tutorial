@@ -1,0 +1,77 @@
+---
+title: "Mermaid 测试"
+description: "验证 Mermaid 图表在当前文档站点中的渲染效果。"
+---
+
+这个页面用于测试 Mermaid 支持：下面的图表都由普通的 `mermaid` 代码块生成，而不是手写 SVG。
+
+## 流程图
+
+```mermaid
+flowchart LR
+    A[开始修改 Mod] --> B{是否已备份存档?}
+    B -- 否 --> C[先备份存档]
+    B -- 是 --> D[创建新的源文件]
+    C --> D
+    D --> E[编写 Lua 脚本]
+    E --> F[在游戏中测试]
+    F --> G{是否正常?}
+    G -- 否 --> H[查看日志调试]
+    H --> E
+    G -- 是 --> I[完成]
+```
+
+## 时序图
+
+```mermaid
+sequenceDiagram
+    participant 玩家
+    participant 关卡
+    participant 脚本
+
+    玩家->>关卡: 点击开始
+    关卡->>脚本: 调用 setup()
+    脚本-->>关卡: 返回波次配置
+    关卡-->>玩家: 开始出怪
+```
+
+## 类图
+
+```mermaid
+classDiagram
+    class Entity {
+      +string id
+      +number hp
+      +takeDamage(amount)
+    }
+    class Tower {
+      +number range
+      +attack(target)
+    }
+    class Enemy {
+      +number speed
+      +move()
+    }
+    Entity <|-- Tower
+    Entity <|-- Enemy
+```
+
+## 状态图
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Selecting : 点击关卡
+    Selecting --> Playing : 开始游戏
+    Playing --> Paused : 打开菜单
+    Paused --> Playing : 继续
+    Playing --> [*] : 胜利或失败
+```
+
+## 普通代码块仍然正常
+
+```lua
+function setup(event)
+  return { wave = 1 }
+end
+```
