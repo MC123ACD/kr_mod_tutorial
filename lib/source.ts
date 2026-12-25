@@ -21,9 +21,27 @@ const docs = defineDocs({
   },
 });
 
+const site = defineDocs({
+  dir: 'content/site',
+  docs: {
+    schema: pageSchema,
+    mdxOptions: applyMdxPreset({
+      remarkPlugins: [remarkMdxMermaid],
+    }),
+  },
+  meta: {
+    schema: metaSchema,
+  },
+});
+
 // See https://fumadocs.dev/docs/headless/source-api for more info
 export const source = loader(docs.toFumadocsSource(), {
   baseUrl: docsRoute,
+});
+
+// Top-level pages (home, about, license) are kept out of the docs collection.
+export const siteSource = loader(site.toFumadocsSource(), {
+  baseUrl: '/',
 });
 
 export const docsLlms = llms(source, {

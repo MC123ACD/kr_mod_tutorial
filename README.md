@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-打开 http://localhost:3000，会自动跳转到 `/docs`。
+打开 http://localhost:3000，即可看到主页。
 
 其他常用命令：
 
@@ -24,21 +24,24 @@ npm run types:check
 ## 目录结构
 
 - `content/docs/`：文档正文（MDX），侧边栏顺序由各目录的 `meta.json` 控制。
+- `content/site/`：主页、关于、许可证等站点页面（MDX）。
 - `public/media/`：文档引用的图片。
-- `app/`、`components/`、`lib/`：站点代码。站点名称在 `lib/shared.ts` 中修改；GitHub 链接由 Pages 工作流按当前仓库自动设置，本地开发时使用 `shared.ts` 中的默认值。
+- `app/`、`components/`、`lib/`：站点代码。站点名称在 `lib/shared.ts` 中修改，顶部标签页在 `lib/layout.shared.tsx` 中配置；GitHub 链接由 Pages 工作流按当前仓库自动设置，本地开发时使用 `shared.ts` 中的默认值。
 - `index.md`、`总结/`、`第 1 节 - 语法/`、`第 2 节 - 修改基础/`、`site-lib/`：迁移前的 Obsidian 源文件和资源，保留作参考，不参与站点构建。旧版编辑说明见 `README.md`。
 
 ## 文档路由
 
 | 路径 | 内容 |
 | --- | --- |
-| `/docs` | 前言、导言与免责声明 |
+| `/` | 主页（导言与免责声明） |
+| `/docs` | 文档索引 |
+| `/about` | 关于（作者信息与相关链接） |
+| `/license` | 许可证 |
 | `/docs/setup`、`/docs/vscode` | 配置环境、VS Code 使用 |
 | `/docs/type-annotations`、`/docs/style-guide` | 类型注解、代码风格指南 |
 | `/docs/syntax/...` | 第 1 节 - 语法 |
 | `/docs/modding/...` | 第 2 节 - 修改基础 |
 | `/docs/reference/...` | 总结 |
-| `/docs/license` | 许可证 |
 
 ## 部署到 GitHub Pages
 
@@ -54,4 +57,4 @@ npm run types:check
 
 ## 许可
 
-文档内容采用 CC BY-NC-SA 4.0 协议，详见 `/docs/license`。
+文档内容采用 CC BY-NC-SA 4.0 协议，详见 `/license`。

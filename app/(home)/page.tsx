@@ -1,22 +1,28 @@
-'use client';
+import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
+import { siteSource } from '@/lib/source';
+import { getMDXComponents } from '@/components/mdx';
+import { SitePage } from '@/components/site-page';
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+export default async function HomePage() {
+  const page = siteSource.getPage([]);
+  if (!page) notFound();
 
-export default function HomePage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    router.replace('/docs/');
-  }, [router]);
+  const { body: MDX } = await page.data.load();
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-      <p className="text-fd-muted-foreground">正在前往文档…</p>
-      <Link href="/docs" className="font-medium underline">
-        如果没有自动跳转，请点击这里
-      </Link>
-    </div>
+    <SitePage title={page.data.title} description={page.data.description}>
+      <MDX components={getMDXComponents()} />
+    </SitePage>
   );
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const page = siteSource.getPage([]);
+  if (!page) notFound();
+
+  return {
+    title: page.data.title,
+    description: page.data.description,
+  };
 }
